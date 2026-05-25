@@ -318,8 +318,7 @@
           // AI 게임 추천 state
           const [aiRecommendModal, setAiRecommendModal] = useState({ isOpen: false });
           const [aiPlayerCount, setAiPlayerCount] = useState('4');
-          const [aiMoods, setAiMoods] = useState([]);
-          const [aiMoodCustom, setAiMoodCustom] = useState('');
+          const [aiMood, setAiMood] = useState('');
           const [aiResult, setAiResult] = useState(null);
           const [aiLoading, setAiLoading] = useState(false);
 
@@ -431,14 +430,10 @@
               const gameListStr = games.map(g =>
                 `- ${g.name} (장르: ${g.genre}, 인원: ${g.playersRange}, 설명: ${g.desc})`
               ).join('\n');
-              const moodParts = [...aiMoods];
-              if (aiMoodCustom.trim()) moodParts.push(aiMoodCustom.trim());
-              const moodStr = moodParts.length > 0 ? moodParts.join(', ') : '자유롭게 즐기고 싶음';
-              const playerCountStr = aiPlayerCount === '8명 이상' ? '8명 이상' : `${aiPlayerCount}명`;
               const prompt = `당신은 보드게임 전문가입니다. 아래 조건에 맞는 게임을 추천해주세요.
 
-오늘 모인 인원: ${playerCountStr}
-오늘 분위기/원하는 스타일: ${moodStr}
+오늘 모인 인원: ${aiPlayerCount}명
+오늘 분위기/원하는 스타일: ${aiMood || '자유롭게 즐기고 싶음'}
 최근에 자주 플레이한 게임: ${recentGameNames.length > 0 ? recentGameNames.join(', ') : '기록 없음'}
 
 아래는 동아리 보유 게임 목록입니다:
@@ -448,21 +443,22 @@ ${gameListStr}
 반드시 아래 JSON 형식으로만 응답하세요. 다른 텍스트 없이 JSON만 출력하세요:
 {"recommendations":[{"name":"게임명","reason":"추천 이유 1~2문장","emoji":"어울리는 이모지 1개"}]}`;
 
-              const response = await fetch("/.netlify/functions/recommend", {
+              const response = await fetch("https://api.anthropic.com/v1/messages", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ prompt })
+                body: JSON.stringify({
+                  model: "claude-sonnet-4-20250514",
+                  max_tokens: 1000,
+                  messages: [{ role: "user", content: prompt }]
+                })
               });
               const data = await response.json();
-              if (data.error) throw new Error(data.error);
-              const rawStr = JSON.stringify(data);
-              const jsonMatch = rawStr.match(/\{[\s\S]*\}/);
-              if (!jsonMatch) throw new Error('JSON 없음: ' + rawStr.slice(0, 200));
-              const parsed = JSON.parse(jsonMatch[0]);
-              if (!parsed.recommendations) throw new Error('recommendations 없음: ' + rawStr.slice(0, 200));
+              const text = data.content?.map(c => c.text || '').join('');
+              const clean = text.replace(/```json|```/g, '').trim();
+              const parsed = JSON.parse(clean);
               setAiResult(parsed.recommendations);
             } catch (e) {
-              setAiResult([{ name: '오류', reason: `추천을 불러오지 못했어요. (${e.message || '다시 시도해주세요.'})`, emoji: '⚠️' }]);
+              setAiResult([{ name: '오류', reason: '추천을 불러오지 못했어요. 다시 시도해주세요.', emoji: '⚠️' }]);
             }
             setAiLoading(false);
           };
@@ -843,16 +839,16 @@ ${gameListStr}
 
           const handleSaveEditGame = (e) => {
             e.preventDefault();
-            if (!String(editGameModal.name || '').trim()) return;
+            if (!editGameModal.name.trim()) return;
             const updatedGame = {
               ...editGameModal.game,
-              name: String(editGameModal.name || '').trim(),
+              name: editGameModal.name.trim(),
               genre: editGameModal.genre,
-              desc: String(editGameModal.desc || '').trim(),
-              playersRange: String(editGameModal.playersRange || '').trim(),
-              bestPlayers: String(editGameModal.bestPlayers || '').trim(),
-              owner: String(editGameModal.owner || '').trim(),
-              note: String(editGameModal.note || '').trim()
+              desc: editGameModal.desc.trim(),
+              playersRange: editGameModal.playersRange.trim(),
+              bestPlayers: editGameModal.bestPlayers.trim(),
+              owner: editGameModal.owner.trim(),
+              note: editGameModal.note.trim()
             };
             setGames(games.map(g => g.id === updatedGame.id ? updatedGame : g));
             sendRemoteUpdate('UPDATE_GAME', { game: updatedGame });
@@ -2591,6 +2587,14 @@ ${gameListStr}
                   <span>대시보드</span>
                 </button>
 
+                <button
+                  onClick={() => { setAiResult(null); setAiMood(''); setAiRecommendModal({ isOpen: true }); }}
+                  className="flex flex-col items-center gap-1 text-[10px] font-bold py-1 px-3 transition-colors text-neutral-400"
+                >
+                  <span className="text-lg">🤖</span>
+                  <span>AI 추천</span>
+                </button>
+                
                 <button 
                   onClick={() => setActiveTab('hof')} 
                   className={`flex flex-col items-center gap-1 text-[10px] font-bold py-1 px-3 transition-colors ${activeTab === 'hof' ? 'text-[#5d9a2c]' : 'text-neutral-400'}`}
@@ -2599,16 +2603,6 @@ ${gameListStr}
                   <span>명예의 전당</span>
                 </button>
               </nav>
-
-              {/* AI 게임 추천 플로팅 버튼 */}
-              <button
-                onClick={() => { setFunAlertModal({ isOpen: true, message: '🤖 AI 게임 추천 기능은 현재 개발 중이에요!\n\n조금만 기다려 주세요 😄' }); }}
-                className="fixed bottom-20 left-5 z-40 w-14 h-14 rounded-full bg-[#70b438] shadow-lg flex flex-col items-center justify-center gap-0.5 transition-transform active:scale-95"
-                style={{ boxShadow: '0 4px 16px rgba(112,180,56,0.45)' }}
-              >
-                <span className="text-2xl leading-none">🤖</span>
-                <span className="text-[8px] font-bold text-white leading-none">AI추천</span>
-              </button>
 
               {/* AI 게임 추천 모달 */}
               {aiRecommendModal.isOpen && (
@@ -2635,35 +2629,26 @@ ${gameListStr}
                                 key={n}
                                 onClick={() => setAiPlayerCount(n)}
                                 className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${aiPlayerCount === n ? 'bg-[#70b438] text-white border-[#70b438]' : 'bg-neutral-50 text-neutral-600 border-neutral-200'}`}
-                              >{n === '8명 이상' ? '8명 이상' : `${n}명`}</button>
+                              >{n}명</button>
                             ))}
                           </div>
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-neutral-400 mb-2 uppercase">오늘 분위기 (최대 2개 선택)</label>
+                          <label className="block text-[10px] font-bold text-neutral-400 mb-2 uppercase">오늘 분위기 (선택)</label>
                           <div className="flex gap-2 flex-wrap mb-2">
-                            {['🔥 치열하게','😂 웃기게','🧠 두뇌풀로','⚡ 빠르게','🤫 추리하며'].map(mood => {
-                              const isSelected = aiMoods.includes(mood);
-                              return (
-                                <button
-                                  key={mood}
-                                  onClick={() => {
-                                    if (isSelected) {
-                                      setAiMoods(aiMoods.filter(m => m !== mood));
-                                    } else if (aiMoods.length < 2) {
-                                      setAiMoods([...aiMoods, mood]);
-                                    }
-                                  }}
-                                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${isSelected ? 'bg-[#70b438] text-white border-[#70b438]' : aiMoods.length >= 2 ? 'bg-neutral-100 text-neutral-300 border-neutral-200 cursor-not-allowed' : 'bg-neutral-50 text-neutral-600 border-neutral-200'}`}
-                                >{mood}</button>
-                              );
-                            })}
+                            {['🔥 치열하게','😂 웃기게','🧠 두뇌풀로','⚡ 빠르게','🤫 추리하며'].map(mood => (
+                              <button
+                                key={mood}
+                                onClick={() => setAiMood(aiMood === mood ? '' : mood)}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${aiMood === mood ? 'bg-[#70b438] text-white border-[#70b438]' : 'bg-neutral-50 text-neutral-600 border-neutral-200'}`}
+                              >{mood}</button>
+                            ))}
                           </div>
                           <input
                             type="text"
                             placeholder="직접 입력 (예: 초보자 있어요, 조용히 하고 싶어요)"
-                            value={aiMoodCustom}
-                            onChange={e => setAiMoodCustom(e.target.value)}
+                            value={['🔥 치열하게','😂 웃기게','🧠 두뇌풀로','⚡ 빠르게','🤫 추리하며'].includes(aiMood) ? '' : aiMood}
+                            onChange={e => setAiMood(e.target.value)}
                             className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
                           />
                         </div>
@@ -2681,12 +2666,7 @@ ${gameListStr}
                       </div>
                     ) : (
                       <div className="space-y-3">
-                        <p className="text-xs text-neutral-500 font-semibold mb-3">
-                          🎯 {aiPlayerCount === '8명 이상' ? '8명 이상' : `${aiPlayerCount}명`},&nbsp;
-                          <span className="text-[#5d9a2c]">
-                            {[...aiMoods, aiMoodCustom].filter(Boolean).join(', ') || '자유로운 분위기'}
-                          </span>에 딱 맞는 게임이에요!
-                        </p>
+                        <p className="text-xs text-neutral-500 font-semibold mb-3">🎯 {aiPlayerCount}명, <span className="text-[#5d9a2c]">{aiMood || '자유로운 분위기'}</span>에 딱 맞는 게임이에요!</p>
                         {aiResult.map((rec, i) => (
                           <div key={i} className={`p-4 rounded-2xl border ${i === 0 ? 'bg-emerald-50 border-[#c5e1a5]' : 'bg-white border-neutral-200'}`}>
                             <div className="flex items-center gap-2 mb-1">
@@ -2698,7 +2678,7 @@ ${gameListStr}
                           </div>
                         ))}
                         <button
-                          onClick={() => { setAiResult(null); setAiMoods([]); setAiMoodCustom(''); }}
+                          onClick={() => { setAiResult(null); setAiMood(''); }}
                           className="w-full mt-2 border border-neutral-200 text-neutral-500 font-bold text-xs py-3 rounded-2xl"
                         >↩ 다시 추천받기</button>
                       </div>
