@@ -2602,7 +2602,7 @@ ${gameListStr}
 
               {/* AI 게임 추천 플로팅 버튼 */}
               <button
-                onClick={() => { setAiResult(null); setAiMoods([]); setAiMoodCustom(''); setAiRecommendModal({ isOpen: true }); }}
+                onClick={() => { setFunAlertModal({ isOpen: true, message: '🤖 AI 게임 추천 기능은 현재 개발 중이에요!\n\n조금만 기다려 주세요 😄' }); }}
                 className="fixed bottom-20 left-5 z-40 w-14 h-14 rounded-full bg-[#70b438] shadow-lg flex flex-col items-center justify-center gap-0.5 transition-transform active:scale-95"
                 style={{ boxShadow: '0 4px 16px rgba(112,180,56,0.45)' }}
               >
