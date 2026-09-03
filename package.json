@@ -1,0 +1,12 @@
+{
+  "name": "abocado-app",
+  "version": "1.0.0",
+  "description": "보드게임 동아리 랭킹 및 모임 관리 웹서비스",
+  "type": "module",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": ["boardgame", "ranking", "abocado"],
+  "author": "",
+  "license": "ISC"
+}
