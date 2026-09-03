@@ -1345,853 +1345,1196 @@
                 </div>
               </div>
 
-              {/* App Header */}
-              <header className="bg-white border-b border-neutral-100 py-4 px-4 sticky top-0 z-40 shadow-sm flex justify-between items-center">
-                <div className="flex items-center space-x-3">
-                  <AvocadoDieIcon />
-                  <div className="flex items-baseline space-x-1.5">
-                    <h1 className="text-xl font-black tracking-tight text-neutral-900">🥑 아보카도</h1>
-                    <span className="text-[10px] text-neutral-400 font-bold">Since 2025</span>
+              {/* App Header & Responsive Desktop GNB */}
+              <header className="bg-white/95 backdrop-blur-md border-b border-neutral-200/70 sticky top-0 z-40 shadow-xs">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                  <div className="flex justify-between items-center h-16">
+                    
+                    {/* Brand Logo & Title */}
+                    <div 
+                      onClick={() => { setActiveTab('dashboard'); setActiveCommentDate(null); }}
+                      className="flex items-center space-x-3 cursor-pointer select-none group"
+                    >
+                      <div className="transition-transform group-hover:scale-105 duration-200">
+                        <AvocadoDieIcon />
+                      </div>
+                      <div className="flex items-baseline space-x-1.5">
+                        <h1 className="text-xl font-black tracking-tight text-neutral-900 group-hover:text-[#2d5a27] transition-colors">🥑 아보카도</h1>
+                        <span className="text-[10px] text-neutral-400 font-bold hidden sm:inline-block">Since 2025</span>
+                      </div>
+                    </div>
+
+                    {/* Desktop Navigation Menu (GNB) */}
+                    <nav className="hidden md:flex items-center gap-1 lg:gap-1.5">
+                      <button 
+                        onClick={() => { setActiveTab('dashboard'); setActiveCommentDate(null); }}
+                        className={`px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${activeTab === 'dashboard' ? 'bg-[#e8f5e9] text-[#2d5a27] shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/70'}`}
+                      >
+                        <span>📊</span>
+                        <span>대시보드</span>
+                      </button>
+
+                      <button 
+                        onClick={handleRecordTabSelect}
+                        className={`px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${activeTab === 'record' ? 'bg-[#e8f5e9] text-[#2d5a27] shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/70'}`}
+                      >
+                        <span>✏️</span>
+                        <span>점수 입력</span>
+                      </button>
+
+                      <button 
+                        onClick={() => setActiveTab('hof')}
+                        className={`px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${activeTab === 'hof' ? 'bg-[#e8f5e9] text-[#2d5a27] shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/70'}`}
+                      >
+                        <span>🏆</span>
+                        <span>명예의 전당</span>
+                      </button>
+
+                      <button 
+                        onClick={() => setActiveTab('players')}
+                        className={`px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${activeTab === 'players' ? 'bg-[#e8f5e9] text-[#2d5a27] shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/70'}`}
+                      >
+                        <span>👥</span>
+                        <span>회원 관리</span>
+                      </button>
+
+                      <button 
+                        onClick={() => { setActiveTab('games'); setGameSubTab('list'); }}
+                        className={`px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${activeTab === 'games' ? 'bg-[#e8f5e9] text-[#2d5a27] shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/70'}`}
+                      >
+                        <span>🧩</span>
+                        <span>게임 목록</span>
+                      </button>
+
+                      <button 
+                        onClick={() => setActiveTab('history')}
+                        className={`px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${activeTab === 'history' ? 'bg-[#e8f5e9] text-[#2d5a27] shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/70'}`}
+                      >
+                        <span>📜</span>
+                        <span>히스토리</span>
+                      </button>
+
+                      <button 
+                        onClick={() => setActiveTab('security')}
+                        className={`px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${activeTab === 'security' ? 'bg-[#e8f5e9] text-[#2d5a27] shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/70'}`}
+                      >
+                        <span>🔑</span>
+                        <span>비밀번호</span>
+                      </button>
+                    </nav>
+
+                    {/* Right Action Tools & Profile */}
+                    <div className="flex items-center space-x-2">
+                      <span className={`text-[9px] px-2.5 py-1 rounded-full font-bold border transition hidden sm:inline-flex items-center gap-1 ${API_URL ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-orange-50 border-orange-200 text-orange-700'}`}>
+                        {API_URL ? '☁️ 클라우드 연동' : '💾 로컬 모드'}
+                      </span>
+                      
+                      <button
+                        onClick={handleAuthToggle}
+                        className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all shadow-2xs ${authLevel === 'ADMIN' ? 'bg-amber-50 border-amber-300 text-amber-800' : authLevel === 'REGULAR' ? 'bg-emerald-50 border-emerald-300 text-[#2d5a27]' : 'bg-neutral-50 hover:bg-neutral-100 border-neutral-200 text-neutral-600'}`}
+                      >
+                        <span>
+                          {currentUserId ? `👤 ${players.find(p => p.id === currentUserId)?.name || '알 수 없음'} (${authLevel === 'ADMIN' ? '운영진' : '정회원'})` : '👤 내 프로필 연동'}
+                        </span>
+                      </button>
+
+                      {/* Mobile Hamburger Button (Only on Mobile) */}
+                      <button 
+                        onClick={() => setIsDrawerOpen(true)} 
+                        className="md:hidden p-1.5 text-neutral-500 hover:text-neutral-800 focus:outline-none rounded-lg"
+                      >
+                        <MenuIcon />
+                      </button>
+                    </div>
+
                   </div>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <span className={`text-[9px] px-2 py-1 rounded-full font-bold border transition ${API_URL ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-orange-50 border-orange-200 text-orange-700'}`}>
-                    {API_URL ? '☁️ 클라우드 연동 완료' : '💾 오프라인 단독 구동'}
-                  </span>
-                  
-                  <button
-                    onClick={handleAuthToggle}
-                    className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border text-[10px] font-black transition-all ${authLevel === 'ADMIN' ? 'bg-amber-50 border-amber-300 text-amber-700' : authLevel === 'REGULAR' ? 'bg-emerald-50 border-emerald-300 text-[#2d5a27]' : 'bg-neutral-50 border-neutral-200 text-neutral-400'}`}
-                  >
-                    <span>
-                      {currentUserId ? `👤 ${players.find(p => p.id === currentUserId)?.name || '알 수 없음'} (${authLevel === 'ADMIN' ? '운영진' : '정회원'})` : '👤 내 프로필 연동'}
-                    </span>
-                  </button>
-
-                  <button 
-                    onClick={() => setIsDrawerOpen(true)} 
-                    className="p-1.5 text-neutral-500 hover:text-neutral-800 focus:outline-none rounded-lg"
-                  >
-                    <MenuIcon />
-                  </button>
                 </div>
               </header>
 
               {/* Main Content Area */}
-              <main className="flex-grow max-w-6xl w-full mx-auto px-4 py-4">
+              <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-                {/* 1. DASHBOARD VIEW */}
+                {/* 1. DASHBOARD VIEW (Desktop & Mobile Optimized) */}
                 {activeTab === 'dashboard' && (
-                  <div className="space-y-5 animate-fade-in">
+                  <div className="space-y-6 animate-fade-in">
                     
-                    {/* Dashboard 2x2 Grid */}
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="bg-white border border-neutral-200/50 p-3.5 rounded-2xl flex justify-between items-center shadow-xs">
+                    {/* Top 4 Key Metric Cards (4-col on desktop, 2-col on mobile) */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="bg-white border border-neutral-200/70 p-4 lg:p-5 rounded-2xl flex justify-between items-center shadow-xs hover:border-emerald-300 transition-colors">
                         <div>
-                          <div className="text-neutral-400 text-[10px] font-bold tracking-wider uppercase">🗓️ 총 누적 모임 수</div>
-                          <div className="text-xl font-extrabold text-[#2d5a27] mt-1.5 flex items-baseline">
+                          <div className="text-neutral-400 text-[11px] font-bold tracking-wider uppercase">🗓️ 총 누적 모임 수</div>
+                          <div className="text-2xl font-extrabold text-[#2d5a27] mt-1.5 flex items-baseline">
                             {uniqueDatesCount}
-                            <span className="text-[10px] font-semibold text-neutral-400 ml-0.5">회</span>
+                            <span className="text-xs font-semibold text-neutral-400 ml-1">회차</span>
                           </div>
                         </div>
-                        <div className="bg-emerald-100/80 text-emerald-700 p-2 rounded-xl">
+                        <div className="bg-emerald-50 text-emerald-700 p-3 rounded-2xl border border-emerald-100">
                           <DiceIcon />
                         </div>
                       </div>
 
-                      <div className="bg-white border border-neutral-200/50 p-3.5 rounded-2xl flex justify-between items-center shadow-xs">
+                      <div className="bg-white border border-neutral-200/70 p-4 lg:p-5 rounded-2xl flex justify-between items-center shadow-xs hover:border-amber-300 transition-colors">
                         <div>
-                          <div className="text-neutral-400 text-[10px] font-bold tracking-wider uppercase">🧩 플레이 게임 수</div>
-                          <div className="text-xl font-extrabold text-[#2d5a27] mt-1.5 flex items-baseline">
+                          <div className="text-neutral-400 text-[11px] font-bold tracking-wider uppercase">🧩 보유 게임 수</div>
+                          <div className="text-2xl font-extrabold text-[#2d5a27] mt-1.5 flex items-baseline">
                             {games.length}
-                            <span className="text-[10px] font-semibold text-neutral-400 ml-0.5">개</span>
+                            <span className="text-xs font-semibold text-neutral-400 ml-1">종</span>
                           </div>
                         </div>
-                        <div className="bg-amber-100/80 text-amber-700 p-2 rounded-xl">
+                        <div className="bg-amber-50 text-amber-700 p-3 rounded-2xl border border-amber-100">
                           <PuzzleIcon />
                         </div>
                       </div>
 
-                      <div className="bg-white border border-neutral-200/50 p-3.5 rounded-2xl flex justify-between items-center shadow-xs">
+                      <div className="bg-white border border-neutral-200/70 p-4 lg:p-5 rounded-2xl flex justify-between items-center shadow-xs hover:border-lime-300 transition-colors">
                         <div>
-                          <div className="text-neutral-400 text-[10px] font-bold tracking-wider uppercase">🌳 정회원 수</div>
-                          <div className="text-xl font-extrabold text-[#2d5a27] mt-1.5 flex items-baseline">
+                          <div className="text-neutral-400 text-[11px] font-bold tracking-wider uppercase">🌳 활동 정회원</div>
+                          <div className="text-2xl font-extrabold text-[#2d5a27] mt-1.5 flex items-baseline">
                             {fullMemberCount}
-                            <span className="text-[10px] font-semibold text-neutral-400 ml-0.5">명</span>
+                            <span className="text-xs font-semibold text-neutral-400 ml-1">명</span>
                           </div>
                         </div>
-                        <div className="bg-lime-100 text-lime-800 p-2 rounded-xl">
+                        <div className="bg-lime-50 text-lime-800 p-3 rounded-2xl border border-lime-100">
                           <MiniAvocadoIcon />
                         </div>
                       </div>
 
-                      <div className="bg-white border border-neutral-200/50 p-3.5 rounded-2xl flex justify-between items-center shadow-xs">
+                      <div className="bg-white border border-neutral-200/70 p-4 lg:p-5 rounded-2xl flex justify-between items-center shadow-xs hover:border-blue-300 transition-colors">
                         <div>
-                          <div className="text-neutral-400 text-[10px] font-bold tracking-wider uppercase">🌱 준회원 & 게스트 수</div>
-                          <div className="text-xl font-extrabold text-[#2d5a27] mt-1.5 flex items-baseline">
+                          <div className="text-neutral-400 text-[11px] font-bold tracking-wider uppercase">🌱 준회원 & 게스트</div>
+                          <div className="text-2xl font-extrabold text-[#2d5a27] mt-1.5 flex items-baseline">
                             {associateAndGuestCount}
-                            <span className="text-[10px] font-semibold text-neutral-400 ml-0.5">명</span>
+                            <span className="text-xs font-semibold text-neutral-400 ml-1">명</span>
                           </div>
                         </div>
-                        <div className="bg-blue-100/80 text-blue-800 p-2 rounded-xl">
+                        <div className="bg-blue-50 text-blue-700 p-3 rounded-2xl border border-blue-100">
                           <MiniGuestIcon />
                         </div>
                       </div>
                     </div>
 
-                    {/* Recent Daily Meetings */}
-                    <div className="bg-white border border-neutral-200/60 rounded-2xl p-4 shadow-sm space-y-3">
-                      <div>
-                        <h2 className="text-sm font-bold text-neutral-900 flex items-center gap-1.5">
-                          📅 최근 모임 종합 순위 (최근 3회 모임)
-                        </h2>
-                        <p className="text-[10px] text-neutral-400 mt-0.5 font-medium">카드를 상하로 밀어 넘겨 다른 날짜의 순위와 댓글을 확인하세요.</p>
-                      </div>
+                    {/* Main Dashboard Grid: Left (Recent Meetings) + Right (Quick HOF & Quick Actions) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                      
+                      {/* Left: Recent Daily Meetings (7 cols on desktop) */}
+                      <div className="lg:col-span-7 bg-white border border-neutral-200/70 rounded-2xl p-5 shadow-xs space-y-4">
+                        <div className="flex justify-between items-center">
+                          <div>
+                            <h2 className="text-base font-bold text-neutral-900 flex items-center gap-2">
+                              <span>📅</span>
+                              <span>최근 모임 종합 순위</span>
+                              <span className="text-xs font-normal text-neutral-400 bg-neutral-100 px-2 py-0.5 rounded-full">최근 {recentDailyMeetings.slice(0, 3).length}회</span>
+                            </h2>
+                            <p className="text-xs text-neutral-400 mt-0.5 font-medium">최근 진행된 게임 세션 결과와 댓글 소통 목록입니다.</p>
+                          </div>
+                          <button
+                            onClick={() => setActiveTab('history')}
+                            className="text-xs font-bold text-[#5d9a2c] hover:underline flex items-center gap-1"
+                          >
+                            전체 내역 보기 →
+                          </button>
+                        </div>
 
-                      {/* Vertical Scroll Snapping Card Wrapper */}
-                      <div className="h-[340px] overflow-y-auto snap-y snap-mandatory no-scrollbar border border-neutral-100 rounded-xl bg-neutral-50/20 flex flex-col">
-                        {recentDailyMeetings.slice(0, 3).map(meeting => {
-                          const hasComments = comments[meeting.date] || [];
-                          const isCommentOpen = activeCommentDate === meeting.date;
+                        {/* Meeting Cards Container */}
+                        <div className="space-y-4">
+                          {recentDailyMeetings.slice(0, 3).map(meeting => {
+                            const hasComments = comments[meeting.date] || [];
+                            const isCommentOpen = activeCommentDate === meeting.date;
 
-                          return (
-                            <div 
-                              key={meeting.date} 
-                              className="snap-start shrink-0 w-full h-[340px] p-3.5 flex flex-col justify-between bg-white border-b border-neutral-100 last:border-none"
-                            >
-                              <div className="flex justify-between items-center gap-1.5 border-b border-neutral-100 pb-2">
-                                <span className="text-xs font-black text-neutral-900 flex items-center gap-1">
-                                  📅 날짜: {formatDate(meeting.date)}
-                                </span>
-                                <div className="flex flex-wrap gap-1 max-w-[60%] justify-end">
-                                  {meeting.games.map((gName, idx) => (
-                                    <span key={idx} className="text-[9px] font-bold text-[#5d9a2c] bg-emerald-50 px-2 py-0.5 border border-[#c5e1a5]/50 rounded-md truncate max-w-[80px]">
-                                      🎮 {gName}
+                            return (
+                              <div 
+                                key={meeting.date} 
+                                className="border border-neutral-200/80 rounded-2xl p-4 bg-neutral-50/30 hover:bg-white hover:border-emerald-200 transition-all shadow-2xs"
+                              >
+                                <div className="flex flex-wrap justify-between items-center gap-2 border-b border-neutral-200/60 pb-3 mb-3">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-sm font-black text-neutral-900 flex items-center gap-1.5">
+                                      🗓️ {formatDate(meeting.date)}
                                     </span>
-                                  ))}
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5 justify-end">
+                                    {meeting.games.map((gName, idx) => (
+                                      <span key={idx} className="text-[11px] font-bold text-[#2d5a27] bg-[#e8f5e9] px-2.5 py-1 border border-[#c5e1a5]/60 rounded-lg">
+                                        🎮 {gName}
+                                      </span>
+                                    ))}
+                                  </div>
                                 </div>
-                              </div>
-                              
-                              <div className="overflow-y-auto no-scrollbar flex-grow py-1.5">
-                                {!isCommentOpen ? (
-                                  <table className="w-full text-left">
-                                    <thead>
-                                      <tr className="text-[10px] text-neutral-400 border-b border-neutral-100/60 sticky top-0 bg-white/95 z-10">
-                                        <th className="py-1 px-1 font-bold w-12 text-center">순위</th>
-                                        <th className="py-1 px-1 font-bold">플레이어</th>
-                                        <th className="py-1 px-1 font-bold text-right pr-2">종합 점수</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-neutral-100/40 text-xs">
-                                      {meeting.players.map(sp => {
-                                        const plObj = players.find(p => p.id === sp.playerId);
-                                        return (
-                                          <tr key={sp.playerId} className="hover:bg-neutral-100/20">
-                                            <td className="py-1 px-1 text-center">
-                                              <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full font-black text-[10px] ${sp.rank === 1 ? 'bg-amber-100 text-amber-700' : sp.rank === 2 ? 'bg-slate-100 text-slate-700' : 'bg-neutral-100 text-neutral-500'}`}>
-                                                {sp.rank}
-                                              </span>
-                                            </td>
-                                            <td className="py-1 px-1 font-bold text-neutral-850 flex items-center gap-1">
-                                              <span>{plObj?.name || '탈퇴원'}</span>
-                                              {plObj && (
-                                                <span className={`text-[8px] px-1 py-0.2 rounded font-normal scale-90 ${ROLES[plObj.role]?.badgeColor}`}>
-                                                  {ROLES[plObj.role]?.label}
-                                                </span>
-                                              )}
-                                            </td>
-                                            <td className="py-1 px-1 text-right pr-2 font-black text-[#5d9a2c]">
-                                              {sp.points}점
-                                            </td>
+                                
+                                <div className="py-1">
+                                  {!isCommentOpen ? (
+                                    <div className="overflow-x-auto">
+                                      <table className="w-full text-left">
+                                        <thead>
+                                          <tr className="text-[11px] text-neutral-400 border-b border-neutral-200/60 pb-1">
+                                            <th className="py-1.5 px-2 font-bold w-12 text-center">순위</th>
+                                            <th className="py-1.5 px-2 font-bold">플레이어</th>
+                                            <th className="py-1.5 px-2 font-bold text-right pr-3">종합 승점</th>
                                           </tr>
-                                        );
-                                      })}
-                                    </tbody>
-                                  </table>
-                                ) : (
-                                  <div className="space-y-3 h-full flex flex-col justify-between">
-                                    <div className="flex-grow overflow-y-auto no-scrollbar space-y-2 pr-1 max-h-[140px]">
-                                      {hasComments.map(c => {
-                                        const writer = players.find(p => p.id === c.playerId);
-                                        return (
-                                          <div key={c.id} className="bg-neutral-50 p-2 rounded-lg text-[11px] relative">
-                                            <div className="flex justify-between items-center mb-1 pr-5">
-                                              <span className="font-bold text-neutral-850 flex items-center gap-1">
-                                                {writer?.name || '기타'}
-                                                {writer && (
-                                                  <span className={`text-[7px] px-1 rounded font-normal scale-90 ${ROLES[writer.role]?.badgeColor}`}>
-                                                    {ROLES[writer.role]?.label}
+                                        </thead>
+                                        <tbody className="divide-y divide-neutral-100 text-xs">
+                                          {meeting.players.map(sp => {
+                                            const plObj = players.find(p => p.id === sp.playerId);
+                                            return (
+                                              <tr key={sp.playerId} className="hover:bg-neutral-100/40 transition-colors">
+                                                <td className="py-2 px-2 text-center">
+                                                  <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-black text-xs ${sp.rank === 1 ? 'bg-amber-100 text-amber-800' : sp.rank === 2 ? 'bg-slate-100 text-slate-700' : sp.rank === 3 ? 'bg-orange-100 text-orange-800' : 'bg-neutral-100 text-neutral-600'}`}>
+                                                    {sp.rank}
                                                   </span>
-                                                )}
-                                              </span>
-                                              <span className="text-[9px] text-neutral-400">🕒 {c.timestamp}</span>
+                                                </td>
+                                                <td className="py-2 px-2 font-bold text-neutral-800 flex items-center gap-2">
+                                                  <span className="text-sm">{plObj?.name || '탈퇴원'}</span>
+                                                  {plObj && (
+                                                    <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${ROLES[plObj.role]?.badgeColor}`}>
+                                                      {ROLES[plObj.role]?.label}
+                                                    </span>
+                                                  )}
+                                                </td>
+                                                <td className="py-2 px-2 text-right pr-3 font-extrabold text-[#2d5a27] text-sm">
+                                                  {sp.points}점
+                                                </td>
+                                              </tr>
+                                            );
+                                          })}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  ) : (
+                                    <div className="space-y-3 pt-1">
+                                      <div className="overflow-y-auto space-y-2 pr-1 max-h-[180px]">
+                                        {hasComments.map(c => {
+                                          const writer = players.find(p => p.id === c.playerId);
+                                          return (
+                                            <div key={c.id} className="bg-white border border-neutral-200/70 p-2.5 rounded-xl text-xs relative shadow-2xs">
+                                              <div className="flex justify-between items-center mb-1 pr-6">
+                                                <span className="font-bold text-neutral-900 flex items-center gap-1.5">
+                                                  {writer?.name || '기타'}
+                                                  {writer && (
+                                                    <span className={`text-[8px] px-1.5 py-0.5 rounded font-bold ${ROLES[writer.role]?.badgeColor}`}>
+                                                      {ROLES[writer.role]?.label}
+                                                    </span>
+                                                  )}
+                                                </span>
+                                                <span className="text-[10px] text-neutral-400">🕒 {c.timestamp}</span>
+                                              </div>
+                                              <p className="text-neutral-700 leading-relaxed break-all pr-6">{c.text}</p>
+                                              {authLevel !== 'GUEST' && (
+                                                <button 
+                                                  onClick={() => handleDeleteComment(meeting.date, c.id)}
+                                                  className="absolute top-2 right-2 text-rose-500 text-xs font-bold hover:text-rose-700 p-1"
+                                                >
+                                                  ✕
+                                                </button>
+                                              )}
                                             </div>
-                                            <p className="text-neutral-600 leading-relaxed break-all pr-5">{c.text}</p>
-                                            {authLevel !== 'GUEST' && (
-                                              <button 
-                                                onClick={() => handleDeleteComment(meeting.date, c.id)}
-                                                className="absolute top-1 right-2 text-rose-500 text-[11px] font-bold hover:text-rose-700"
-                                              >
-                                                ✕
-                                              </button>
-                                            )}
+                                          );
+                                        })}
+                                        {hasComments.length === 0 && (
+                                          <div className="text-center py-6 text-neutral-400 text-xs font-medium">
+                                            💬 아직 등록된 댓글이 없습니다. 첫 번째 소감을 남겨보세요!
                                           </div>
-                                        );
-                                      })}
-                                      {hasComments.length === 0 && (
-                                        <div className="text-center py-6 text-neutral-400 text-[10px] font-semibold">
-                                          💬 등록된 첫 번째 모임 댓글을 달아보세요.
+                                        )}
+                                      </div>
+                                      
+                                      {currentUserId ? (
+                                        <div className="bg-white p-2 rounded-xl space-y-2 border border-neutral-200">
+                                          <div className="flex gap-2 items-center">
+                                            <span className="text-xs font-bold text-neutral-700 bg-neutral-100 px-3 py-2 rounded-lg shrink-0">
+                                              👤 {players.find(p => p.id === currentUserId)?.name || '기타'}
+                                            </span>
+                                            <input
+                                              type="text"
+                                              placeholder="모임 후기나 댓글을 남겨보세요..."
+                                              value={commentTextInput}
+                                              onChange={(e) => setCommentTextInput(e.target.value)}
+                                              className="flex-grow bg-neutral-50 border border-neutral-200 text-xs font-medium rounded-lg px-3 py-2 focus:outline-none focus:border-[#70b438]"
+                                            />
+                                            <button
+                                              onClick={() => handleAddComment(meeting.date)}
+                                              className="bg-[#70b438] hover:bg-[#5d9a2c] text-white text-xs font-bold px-4 py-2 rounded-lg shrink-0 transition shadow-2xs"
+                                            >
+                                              등록
+                                            </button>
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl text-center">
+                                          <p className="text-xs text-amber-800 font-bold leading-normal">
+                                            💬 댓글 작성을 위해서는 상단의 [👤 내 프로필 연동] 버튼을 통해 본인 인증을 먼저 진행해 주세요.
+                                          </p>
                                         </div>
                                       )}
                                     </div>
-                                    
-                                    {currentUserId ? (
-                                      <div className="bg-neutral-50 p-2 rounded-xl space-y-1.5 border border-neutral-200/50">
-                                        <div className="flex gap-1 items-center">
-                                          <span className="text-[10px] font-bold text-neutral-700 bg-white border border-neutral-200 px-2.5 py-1.5 rounded-lg flex items-center shrink-0">
-                                            👤 {players.find(p => p.id === currentUserId)?.name || '기타'}
-                                          </span>
-                                          <input
-                                            type="text"
-                                            placeholder="댓글을 입력해 주세요."
-                                            value={commentTextInput}
-                                            onChange={(e) => setCommentTextInput(e.target.value)}
-                                            className="flex-grow bg-white border border-neutral-200 text-[11px] font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none"
-                                          />
-                                          <button
-                                            onClick={() => handleAddComment(meeting.date)}
-                                            className="bg-[#70b438] text-white text-[11px] font-bold px-4 py-1.5 rounded-lg shrink-0"
-                                          >
-                                            등록
-                                          </button>
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl text-center">
-                                        <p className="text-[10px] text-amber-800 font-bold leading-normal">
-                                          💬 댓글 작성을 위해서는 상단의 [👤 내 프로필 연동] 버튼을 통해 본인 인증을 먼저 진행해 주십시오.
-                                        </p>
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
+                                  )}
+                                </div>
 
-                              <div className="flex justify-between items-center pt-1.5 border-t border-neutral-100/60 text-[10px] font-bold text-neutral-400">
-                                <button 
-                                  onClick={() => setActiveCommentDate(isCommentOpen ? null : meeting.date)}
-                                  className="text-[#5d9a2c] bg-emerald-50 px-2 py-1 rounded-lg border border-[#c5e1a5]/50 flex items-center gap-1"
-                                >
-                                  💬 댓글 {hasComments.length}개 보기
-                                </button>
-                                <span>↕️ 위아래로 드래그하여 다른 날짜 보기</span>
+                                <div className="flex justify-between items-center pt-3 mt-2 border-t border-neutral-200/60 text-xs font-bold text-neutral-400">
+                                  <button 
+                                    onClick={() => setActiveCommentDate(isCommentOpen ? null : meeting.date)}
+                                    className="text-[#2d5a27] bg-[#e8f5e9] hover:bg-[#c5e1a5]/50 px-3 py-1.5 rounded-lg border border-[#c5e1a5]/60 flex items-center gap-1.5 transition"
+                                  >
+                                    💬 {isCommentOpen ? '순위표로 돌아가기' : `댓글 ${hasComments.length}개 ${hasComments.length > 0 ? '확인' : '작성'}`}
+                                  </button>
+                                  <span className="text-neutral-400 text-[11px]">총 {meeting.players.length}명 참여</span>
+                                </div>
                               </div>
+                            );
+                          })}
+
+                          {recentDailyMeetings.length === 0 && (
+                            <div className="text-center py-16 bg-neutral-50 rounded-2xl border border-dashed border-neutral-200 text-neutral-400 text-sm font-semibold">
+                              ⚠️ 등록된 최근 모임 기록이 아직 없습니다.
                             </div>
-                          );
-                        })}
-
-                        {recentDailyMeetings.length === 0 && (
-                          <div className="text-center py-16 text-neutral-400 text-xs font-semibold">
-                            ⚠️ 등록된 최근 모임 기록이 아직 없습니다.
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
+
+                      {/* Right: Hall of Fame TOP 5 Summary + Quick Actions (5 cols on desktop) */}
+                      <div className="lg:col-span-5 space-y-6">
+                        
+                        {/* Quick Actions Panel */}
+                        <div className="bg-gradient-to-br from-[#2d5a27] to-[#407a38] text-white rounded-2xl p-5 shadow-sm space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <h3 className="text-base font-extrabold flex items-center gap-1.5">
+                                <span>⚡</span> 빠른 작업
+                              </h3>
+                              <p className="text-xs text-emerald-100 mt-0.5">자주 사용하는 메뉴로 바로 이동하세요.</p>
+                            </div>
+                            <AvocadoDieIcon />
+                          </div>
+                          
+                          <div className="grid grid-cols-2 gap-2.5 pt-2">
+                            <button
+                              onClick={handleRecordTabSelect}
+                              className="bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white p-3 rounded-xl font-bold text-xs flex flex-col items-center gap-1 transition text-center"
+                            >
+                              <span className="text-lg">✏️</span>
+                              <span>점수 입력하기</span>
+                            </button>
+                            <button
+                              onClick={() => { setActiveTab('games'); setGameSubTab('list'); }}
+                              className="bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white p-3 rounded-xl font-bold text-xs flex flex-col items-center gap-1 transition text-center"
+                            >
+                              <span className="text-lg">🧩</span>
+                              <span>보드게임 라이브러리</span>
+                            </button>
+                            <button
+                              onClick={() => setActiveTab('hof')}
+                              className="bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white p-3 rounded-xl font-bold text-xs flex flex-col items-center gap-1 transition text-center"
+                            >
+                              <span className="text-lg">🏆</span>
+                              <span>전체 랭킹 보기</span>
+                            </button>
+                            <button
+                              onClick={() => setActiveTab('players')}
+                              className="bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white p-3 rounded-xl font-bold text-xs flex flex-col items-center gap-1 transition text-center"
+                            >
+                              <span className="text-lg">👥</span>
+                              <span>동호회 회원 명단</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* HOF Top 5 Mini Leaderboard */}
+                        <div className="bg-white border border-neutral-200/70 rounded-2xl p-5 shadow-xs space-y-3">
+                          <div className="flex justify-between items-center border-b border-neutral-100 pb-3">
+                            <div>
+                              <h3 className="text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                                <span>🏆</span>
+                                <span>명예의 전당 TOP 5</span>
+                              </h3>
+                              <p className="text-[11px] text-neutral-400 mt-0.5 font-medium">누적 승점 기준 최상위 플레이어</p>
+                            </div>
+                            <button
+                              onClick={() => setActiveTab('hof')}
+                              className="text-xs font-bold text-[#5d9a2c] hover:underline"
+                            >
+                              더보기 →
+                            </button>
+                          </div>
+
+                          <div className="divide-y divide-neutral-100">
+                            {leaderboardData.slice(0, 5).map((player, idx) => {
+                              const rank = idx + 1;
+                              const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}위`;
+                              return (
+                                <div key={player.id} className="py-2.5 flex items-center justify-between hover:bg-neutral-50 px-2 rounded-xl transition">
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-base font-black w-6 text-center">{medal}</span>
+                                    <div>
+                                      <div className="font-bold text-neutral-900 text-xs flex items-center gap-1.5">
+                                        <span>{player.name}</span>
+                                        <span className={`text-[8px] px-1.5 py-0.5 rounded font-bold ${ROLES[player.role]?.badgeColor}`}>
+                                          {ROLES[player.role]?.label}
+                                        </span>
+                                      </div>
+                                      <div className="text-[10px] text-neutral-400 font-medium">
+                                        {player.playCount}회 플레이 · 1위 {player.firstPlaceCount}회
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="text-right">
+                                    <span className="text-sm font-black text-[#2d5a27]">{player.totalScore}점</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+
+                            {leaderboardData.length === 0 && (
+                              <div className="text-center py-8 text-neutral-400 text-xs font-medium">
+                                아직 등록된 랭킹 데이터가 없습니다.
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                      </div>
+
                     </div>
+
                   </div>
                 )}
 
-                {/* 2. SCORE INPUT VIEW */}
+                {/* 2. SCORE INPUT VIEW (Desktop 2-Column Split) */}
                 {activeTab === 'record' && (
-                  <div className="max-w-2xl mx-auto bg-white border border-neutral-200/60 rounded-2xl overflow-hidden shadow-sm animate-fade-in w-full box-border">
-                    <div className="p-4 md:p-6 border-b border-neutral-100 flex justify-between items-center">
-                      <h2 className="text-base md:text-lg font-bold text-neutral-900">📝 게임 결과 입력</h2>
+                  <div className="bg-white border border-neutral-200/70 rounded-2xl overflow-hidden shadow-xs animate-fade-in w-full box-border">
+                    <div className="p-5 md:p-6 border-b border-neutral-100 flex flex-wrap justify-between items-center gap-2">
+                      <div>
+                        <h2 className="text-base md:text-xl font-black text-neutral-900 flex items-center gap-2">
+                          <span>📝</span>
+                          <span>게임 결과 입력</span>
+                        </h2>
+                        <p className="text-xs text-neutral-400 mt-0.5">플레이한 보드게임과 참가자를 선택하고 회차별 점수를 기록하세요.</p>
+                      </div>
                       {authLevel === 'GUEST' && (
-                        <span className="text-rose-500 text-[10px] font-black bg-rose-50 border border-rose-100 px-2 py-1 rounded-lg">🔒 편집 불가</span>
+                        <span className="text-rose-600 text-xs font-bold bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl flex items-center gap-1">
+                          🔒 편집 불가 (정회원 인증 필요)
+                        </span>
                       )}
                     </div>
 
-                    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+                    <div className="p-5 md:p-6 space-y-6">
                       
                       {authLevel === 'GUEST' && (
-                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-800 font-bold leading-relaxed">
-                          현재 조회 전용 부원 모드 상태입니다. 경기 기록 데이터를 영구 연동하기 위해서는 정회원 비밀번호를 적용한 상태여야 합니다.
+                        <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-3.5 text-xs text-amber-800 font-bold leading-relaxed flex items-center gap-2">
+                          <span>⚠️</span>
+                          <span>현재 조회 전용 게스트 모드입니다. 경기 기록을 저장하려면 우측 상단의 [👤 내 프로필 연동]을 통해 정회원 인증을 완료해 주세요.</span>
                         </div>
                       )}
 
-                      {/* Play Info Select Grid */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 w-full box-border">
-                        <div className="w-full min-w-0 max-w-full box-border">
-                          <label className="block text-[10px] md:text-xs font-bold text-neutral-400 mb-1.5">📅 플레이 일자</label>
-                          <div className="relative w-full">
+                      {/* Desktop 2-Column Grid */}
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                        
+                        {/* Left Column: Basic Information & Player Selection (5 cols) */}
+                        <div className="lg:col-span-5 space-y-5 bg-neutral-50/50 p-5 rounded-2xl border border-neutral-200/60">
+                          <h3 className="text-xs font-black text-[#2d5a27] uppercase tracking-wider flex items-center gap-1.5">
+                            <span>1️⃣</span>
+                            <span>기본 정보 및 참가자 설정</span>
+                          </h3>
+
+                          {/* Session Date */}
+                          <div>
+                            <label className="block text-xs font-bold text-neutral-500 mb-1.5">📅 플레이 일자</label>
                             <input 
                               type="date" 
                               value={sessionDate}
                               onChange={(e) => setSessionDate(e.target.value)}
-                              className="w-full min-w-0 max-w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2.5 md:py-3 focus:outline-none focus:border-[#70b438] text-xs md:text-sm cursor-pointer font-bold block box-border appearance-none"
+                              className="w-full bg-white border border-neutral-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#70b438] text-xs md:text-sm cursor-pointer font-bold block box-border shadow-2xs"
                             />
                           </div>
-                        </div>
-                        <div className="w-full min-w-0 max-w-full box-border">
-                          <label className="block text-[10px] md:text-xs font-bold text-neutral-400 mb-1.5">🎮 플레이한 보드게임</label>
-                          <select 
-                            value={selectedGameId}
-                            onChange={(e) => setSelectedGameId(e.target.value)}
-                            className="w-full min-w-0 max-w-full bg-neutral-50 border border-neutral-200 text-neutral-800 rounded-xl px-3 py-2.5 md:py-3 focus:outline-none focus:border-[#70b438] text-xs md:text-sm font-bold block box-border"
-                          >
-                            {games.map(g => (
-                              <option key={g.id} value={g.id}>
-                                {g.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="w-full min-w-0 max-w-full box-border">
-                          <label className="block text-[10px] md:text-xs font-bold text-neutral-400 mb-1.5">🔄 플레이 횟수 (회차)</label>
-                          <select 
-                            value={playCount}
-                            onChange={(e) => setPlayCount(parseInt(e.target.value) || 1)}
-                            className="w-full min-w-0 max-w-full bg-neutral-50 border border-neutral-200 text-neutral-800 rounded-xl px-3 py-2.5 md:py-3 focus:outline-none focus:border-[#70b438] text-xs md:text-sm font-bold block box-border"
-                          >
-                            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(num => (
-                              <option key={num} value={num}>{num}회</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
 
-                      {/* Player List Multi Select Grid */}
-                      <div>
-                        <label className="block text-[10px] md:text-xs font-bold text-neutral-400 mb-2">👥 참석한 멤버 선택 (다중 선택)</label>
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                          {players.map(p => (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() => handlePlayerCheckbox(p.id)}
-                              className={`flex items-center justify-between p-3 rounded-xl border text-xs font-bold transition-all text-left ${selectedPlayers.includes(p.id) ? 'bg-[#e8f5e9] border-[#70b438] text-[#2d5a27]' : 'bg-neutral-50 border-neutral-200 text-neutral-600'}`}
-                              style={{ minHeight: '48px' }}
-                            >
-                              <span className="flex flex-col items-start gap-0.5">
-                                <span className="truncate">{p.name}</span>
-                                <span className={`text-[8px] px-1 rounded font-normal scale-90 -translate-x-1 ${ROLES[p.role]?.badgeColor}`}>
-                                  {ROLES[p.role]?.label}
-                                </span>
-                              </span>
-                              <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[9px] ${selectedPlayers.includes(p.id) ? 'bg-[#70b438] border-[#70b438] text-white' : 'border-neutral-300'}`}>
-                                {selectedPlayers.includes(p.id) ? '✓' : ''}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Multiple Round input grid */}
-                      {selectedPlayers.length > 0 && (
-                        <div className="space-y-4 pt-4 border-t border-neutral-100">
-                          {playCount > 1 && (
-                            <div>
-                              <label className="block text-[10px] md:text-xs font-bold text-neutral-400 mb-1.5">🔄 기록할 회차 선택</label>
-                              <div className="flex flex-wrap gap-1 bg-neutral-100 p-1 rounded-xl border border-neutral-200/40 overflow-x-auto no-scrollbar">
-                                {[...Array(playCount)].map((_, idx) => (
-                                  <button
-                                    key={idx}
-                                    type="button"
-                                    onClick={() => setActiveRound(idx)}
-                                    className={`flex-1 min-w-[55px] py-2 text-[11px] font-bold rounded-lg transition-all ${activeRound === idx ? 'bg-white text-[#5d9a2c] shadow-sm' : 'text-neutral-500'}`}
-                                  >
-                                    {idx + 1}회차
-                                  </button>
-                                ))}
-                              </div>
+                          {/* Game Select */}
+                          <div>
+                            <div className="flex justify-between items-center mb-1.5">
+                              <label className="block text-xs font-bold text-neutral-500">🎮 플레이 보드게임</label>
+                              <span className="text-[10px] text-neutral-400 font-medium">총 {games.length}종 등록됨</span>
                             </div>
-                          )}
-
-                          <div className="bg-neutral-50 border border-neutral-200/60 p-4 rounded-2xl space-y-3">
-                            <h3 className="text-xs font-bold text-[#2d5a27] flex items-center gap-1.5">
-                              ✍️ {activeRound + 1}회차 경기 점수 기록
-                            </h3>
-                            
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {selectedPlayers.map(pId => {
-                                const p = players.find(player => player.id === pId);
-                                const currentRoundScore = roundScores[activeRound]?.[pId] ?? '';
-                                return (
-                                  <div key={pId} className="bg-white border border-neutral-200/80 px-3 py-2.5 rounded-xl flex items-center justify-between shadow-xs">
-                                    <span className="font-bold text-neutral-700 text-xs md:text-sm flex flex-col">
-                                      <span>{p?.name}</span>
-                                      {p && <span className="text-[8px] text-neutral-400 font-semibold">{ROLES[p.role]?.label}</span>}
-                                    </span>
-                                    <div className="flex items-center space-x-1.5">
-                                      <input
-                                        type="number"
-                                        pattern="[0-9]*"
-                                        inputMode="numeric"
-                                        placeholder="0"
-                                        value={currentRoundScore}
-                                        onChange={(e) => handleRoundScoreChange(activeRound, pId, e.target.value)}
-                                        className="w-20 bg-neutral-50 border border-neutral-200 rounded-lg py-1.5 px-2.5 text-right text-neutral-850 font-bold focus:outline-none focus:border-[#70b438] focus:bg-white text-xs md:text-sm"
-                                      />
-                                      <span className="text-[10px] md:text-xs text-neutral-400 font-bold">점</span>
-                                    </div>
+                            <select 
+                              value={selectedGameId}
+                              onChange={(e) => setSelectedGameId(e.target.value)}
+                              className="w-full bg-white border border-neutral-200 text-neutral-850 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#70b438] text-xs md:text-sm font-bold block box-border shadow-2xs"
+                            >
+                              {games.map(g => (
+                                <option key={g.id} value={g.id}>
+                                  {g.name} ({g.genre || '전략'} / {g.playersRange}인)
+                                </option>
+                              ))}
+                            </select>
+                            {(() => {
+                              const currGame = games.find(g => g.id === selectedGameId);
+                              if (!currGame) return null;
+                              return (
+                                <div className="mt-2 p-2.5 bg-white border border-neutral-200/70 rounded-xl text-[11px] text-neutral-500 space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-bold text-[#2d5a27]">{currGame.genre}</span>
+                                    <span className="text-neutral-300">|</span>
+                                    <span>추천인원: <strong className="text-neutral-700">{currGame.bestPlayers || currGame.playersRange}인</strong></span>
+                                    <span className="text-neutral-300">|</span>
+                                    <span>소유: <strong className="text-neutral-700">{currGame.owner || '동아리'}</strong></span>
                                   </div>
+                                  {currGame.desc && <p className="text-neutral-400 text-[10px] truncate">{currGame.desc}</p>}
+                                </div>
+                              );
+                            })()}
+                          </div>
+
+                          {/* Round Count */}
+                          <div>
+                            <label className="block text-xs font-bold text-neutral-500 mb-1.5">🔄 총 플레이 회차 (라운드 수)</label>
+                            <select 
+                              value={playCount}
+                              onChange={(e) => setPlayCount(parseInt(e.target.value) || 1)}
+                              className="w-full bg-white border border-neutral-200 text-neutral-850 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#70b438] text-xs md:text-sm font-bold block box-border shadow-2xs"
+                            >
+                              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(num => (
+                                <option key={num} value={num}>{num}회차 경기 (합산)</option>
+                              ))}
+                            </select>
+                          </div>
+
+                          {/* Player Multi Select */}
+                          <div>
+                            <div className="flex justify-between items-center mb-2">
+                              <label className="block text-xs font-bold text-neutral-500">👥 참가 멤버 선택</label>
+                              <span className="text-xs font-bold text-[#2d5a27] bg-[#e8f5e9] px-2 py-0.5 rounded-full">
+                                {selectedPlayers.length}명 선택됨
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">
+                              {players.map(p => {
+                                const isSelected = selectedPlayers.includes(p.id);
+                                return (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => handlePlayerCheckbox(p.id)}
+                                    className={`flex items-center justify-between p-2.5 rounded-xl border text-xs font-bold transition-all text-left shadow-2xs ${isSelected ? 'bg-[#e8f5e9] border-[#70b438] text-[#2d5a27]' : 'bg-white hover:bg-neutral-50 border-neutral-200 text-neutral-700'}`}
+                                  >
+                                    <span className="flex flex-col items-start gap-0.5 truncate pr-1">
+                                      <span className="truncate">{p.name}</span>
+                                      <span className={`text-[8px] px-1 rounded font-normal ${ROLES[p.role]?.badgeColor}`}>
+                                        {ROLES[p.role]?.label}
+                                      </span>
+                                    </span>
+                                    <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[9px] shrink-0 ${isSelected ? 'bg-[#70b438] border-[#70b438] text-white' : 'border-neutral-300'}`}>
+                                      {isSelected ? '✓' : ''}
+                                    </span>
+                                  </button>
                                 );
                               })}
                             </div>
                           </div>
 
-                          {/* Realtime summary matrix table */}
-                          <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-2xl overflow-x-auto no-scrollbar">
-                            <h4 className="text-[10px] font-bold text-neutral-400 mb-2 uppercase tracking-wider">
-                              📊 회차별 실시간 합산 현황
-                            </h4>
-                            <table className="w-full text-left border-collapse min-w-[320px]">
-                              <thead>
-                                <tr className="border-b border-neutral-200 text-neutral-400 text-[9px] md:text-[10px] uppercase tracking-wider">
-                                  <th className="py-2 px-2 font-bold">플레이어</th>
-                                  {[...Array(playCount)].map((_, rIdx) => (
-                                    <th key={rIdx} className="py-2 px-2 font-bold text-center">{rIdx + 1}회차</th>
-                                  ))}
-                                  <th className="py-2 px-2 font-bold text-center text-[#5d9a2c]">합계</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-neutral-200/40 text-[11px] md:text-xs">
-                                {selectedPlayers.map(pId => {
-                                  const p = players.find(player => player.id === pId);
-                                  let totalSum = 0;
-                                  return (
-                                    <tr key={pId} className="hover:bg-neutral-100/30">
-                                      <td className="py-2 px-2 font-bold text-neutral-850">{p?.name}</td>
-                                      {[...Array(playCount)].map((_, rIdx) => {
-                                        const score = roundScores[rIdx]?.[pId] || 0;
-                                        totalSum += score;
-                                        return (
-                                          <td key={rIdx} className="py-2 px-2 text-center text-neutral-500 font-semibold">{score}점</td>
-                                        );
-                                      })}
-                                      <td className="py-2 px-2 text-center font-black text-[#5d9a2c] text-xs">{totalSum}점</td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-
                         </div>
-                      )}
 
-                      <div className="pt-2">
-                        {authLevel !== 'GUEST' ? (
-                          <button
-                            type="button"
-                            onClick={handleSaveSession}
-                            disabled={selectedPlayers.length < 2}
-                            className={`w-full py-3.5 px-4 rounded-xl text-center font-bold text-xs md:text-sm transition-all ${selectedPlayers.length >= 2 ? 'bg-[#70b438] hover:bg-[#5d9a2c] text-white shadow-md' : 'bg-neutral-100 text-neutral-400 cursor-not-allowed'}`}
-                            style={{ minHeight: '44px' }}
-                          >
-                            💾 경기 세션 종료 및 합산 저장
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => showToast('🔑 우측 상단의 등급 버튼을 눌러 자격 인증을 완료해 주십시오.')}
-                            disabled={selectedPlayers.length < 2}
-                            className={`w-full py-3.5 px-4 rounded-xl text-center font-bold text-xs md:text-sm transition-all ${selectedPlayers.length >= 2 ? 'bg-amber-100 border border-amber-300 text-amber-700 shadow-sm' : 'bg-neutral-100 text-neutral-400 cursor-not-allowed'}`}
-                            style={{ minHeight: '44px' }}
-                          >
-                            🔑 정회원 로그인 시 등록 가능
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
+                        {/* Right Column: Round Scores Input & Matrix Summary & Save (7 cols) */}
+                        <div className="lg:col-span-7 space-y-5">
+                          <h3 className="text-xs font-black text-[#2d5a27] uppercase tracking-wider flex items-center gap-1.5">
+                            <span>2️⃣</span>
+                            <span>회차별 점수 입력 및 합산</span>
+                          </h3>
 
-                {/* 3. HALL OF FAME VIEW */}
-                {activeTab === 'hof' && (
-                  <div className="bg-white border border-neutral-200/60 rounded-2xl overflow-hidden shadow-sm animate-fade-in">
-                    <div className="p-4 md:p-6 border-b border-neutral-100">
-                      <h2 className="text-sm md:text-lg font-bold text-neutral-900 flex items-center gap-1.5">
-                        🏆 명예의 전당 (누적 순위)
-                      </h2>
-                      <p className="text-[10px] md:text-xs text-neutral-400 mt-0.5 font-medium">참가한 모든 모임 결과를 점수와 누적 점수로 환산한 종합 명단입니다.</p>
-                    </div>
-
-                    <div className="overflow-x-auto no-scrollbar">
-                      <table className="w-full text-left min-w-[500px] md:min-w-full">
-                        <thead>
-                          <tr className="bg-neutral-50/80 text-neutral-400 text-[10px] md:text-xs border-b border-neutral-200/40">
-                            <th className="py-3 px-4 font-bold w-14 text-center">순위</th>
-                            <th className="py-3 px-4 font-bold">플레이어</th>
-                            <th className="py-3 px-4 font-bold text-center">누적 점수</th>
-                            <th className="py-3 px-4 font-bold text-center">플레이 횟수</th>
-                            <th className="py-3 px-4 font-bold text-center">우승 (1위)</th>
-                            <th className="py-3 px-4 font-bold text-center">기대 순위</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-neutral-100 text-xs md:text-sm">
-                          {leaderboardData.map((player, idx) => {
-                            const rank = idx + 1;
-                            const expectedRank = player.playCount ? (player.totalRank / player.playCount).toFixed(1) : '-';
-                            
-                            let rankBadge = 'text-neutral-500 bg-neutral-100';
-                            let medal = '🎖️';
-                            if (rank === 1) {
-                              medal = '🥇';
-                              rankBadge = 'bg-amber-100 text-amber-700 border border-amber-200/60';
-                            } else if (rank === 2) {
-                              medal = '🥈';
-                              rankBadge = 'bg-slate-100 text-slate-700 border border-slate-200/60';
-                            } else if (rank === 3) {
-                              medal = '🥉';
-                              rankBadge = 'bg-orange-100 text-orange-700 border border-orange-200/60';
-                            }
-
-                            return (
-                              <tr key={player.id} className="hover:bg-neutral-50/40 transition-all">
-                                <td className="py-2.5 md:py-4 px-4 text-center">
-                                  <span className={`inline-flex items-center justify-center w-6 h-6 md:w-8 md:h-8 rounded-full font-black text-xs md:text-sm ${rankBadge}`}>
-                                    {rank}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 md:py-4 px-4 font-bold text-neutral-850 flex items-center space-x-1.5">
-                                  <span>{player.name}</span>
-                                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold scale-90 ${ROLES[player.role]?.badgeColor}`}>
-                                    {ROLES[player.role]?.label}
-                                  </span>
-                                  {rank <= 3 && <span className="text-sm">{medal}</span>}
-                                </td>
-                                <td className="py-2.5 md:py-4 px-4 text-center text-sm md:text-lg font-black text-[#5d9a2c]">
-                                  {player.totalPoints} <span className="text-[10px] md:text-xs text-neutral-400 font-bold">점</span>
-                                </td>
-                                <td className="py-2.5 md:py-4 px-4 text-center text-neutral-500 font-semibold">{player.playCount}회</td>
-                                <td className="py-2.5 md:py-4 px-4 text-center font-bold text-amber-500">{player.wins}회</td>
-                                <td className="py-2.5 md:py-4 px-4 text-center text-neutral-500 font-bold">
-                                  {expectedRank !== '-' ? `${expectedRank} 위` : '-'}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-
-                {/* 4. DRAWER VIEW: PLAYERS */}
-                {activeTab === 'players' && (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8 animate-fade-in">
-                    
-                    {/* Add Player Panel */}
-                    <div className="bg-white border border-neutral-200/60 p-4 rounded-xl shadow-xs h-fit">
-                      <div className="flex justify-between items-center mb-2">
-                        <h3 className="text-sm md:text-base font-bold text-neutral-900">👥 멤버 가입 등록</h3>
-                        {authLevel !== 'ADMIN' && <span className="text-rose-600 bg-rose-50 text-[9px] font-bold px-1.5 py-0.5 rounded border border-rose-200">운영진 전용</span>}
-                      </div>
-
-                      {authLevel === 'ADMIN' ? (
-                        <form onSubmit={handleAddPlayer} className="space-y-3">
-                          <input
-                            type="text"
-                            required
-                            placeholder="예: 홍길동 대리"
-                            value={newPlayerName}
-                            onChange={(e) => setNewPlayerName(e.target.value)}
-                            className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
-                          />
-                          
-                          <div>
-                            <label className="block text-[9px] font-black text-neutral-400 mb-1">동아리 내 역할 직급 설정</label>
-                            <select
-                              value={newPlayerRole}
-                              onChange={(e) => setNewPlayerRole(e.target.value)}
-                              className="w-full bg-neutral-50 border border-neutral-200 text-neutral-800 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-[#70b438]"
-                            >
-                              <option value="PRESIDENT">👑 회장 (최대 1명)</option>
-                              <option value="TREASURER">💼 총무 (최대 1명)</option>
-                              <option value="REGULAR">🌳 정회원</option>
-                              <option value="ASSOCIATE">🌱 준회원</option>
-                              <option value="GUEST">👤 게스트</option>
-                            </select>
-                          </div>
-
-                          <button type="submit" className="w-full bg-[#70b438] hover:bg-[#5d9a2c] text-white font-bold text-xs py-2.5 rounded-xl transition shadow-xs">
-                            등록 완료
-                          </button>
-                        </form>
-                      ) : (
-                        <div className="text-center py-6 bg-neutral-50 rounded-xl border border-dashed border-neutral-200">
-                          <p className="text-[10px] text-neutral-400 font-bold mt-1.5 leading-normal px-2">
-                            🔒 회원 정보 등록 및 등급 수정 권한은 회장 또는 총무 로그인 상태에서만 지원됩니다.
-                          </p>
-                          <button
-                            onClick={handleAuthToggle}
-                            className="mt-3 text-[10px] font-black bg-[#fff3e0] text-amber-700 px-3 py-1.5 rounded-lg border border-amber-200"
-                          >
-                            👑 운영진 로그인
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Players List with Filtering */}
-                    <div className="md:col-span-2 bg-white border border-neutral-200/60 p-4 rounded-xl shadow-xs">
-                      <div className="flex justify-between items-center mb-3">
-                        <h3 className="text-sm md:text-base font-bold text-neutral-900">👥 등록 멤버 명단 ({filteredPlayers.length}명)</h3>
-                      </div>
-
-                      <div className="bg-neutral-50 border border-neutral-200/50 p-3 rounded-xl mb-4">
-                        <div className="text-[10px] font-black text-neutral-400 mb-2 uppercase tracking-wider">📋 등급 필터</div>
-                        <div className="flex flex-wrap gap-4 items-center">
-                          <label className="flex items-center gap-1.5 text-xs font-bold text-neutral-700 cursor-pointer">
-                            <input
-                              type="radio"
-                              name="roleFilter"
-                              value="ALL"
-                              checked={memberFilter === 'ALL'}
-                              onChange={() => setMemberFilter('ALL')}
-                              className="w-4 h-4 accent-[#70b438] cursor-pointer"
-                            />
-                            전체
-                          </label>
-                          <label className="flex items-center gap-1.5 text-xs font-bold text-neutral-700 cursor-pointer">
-                            <input
-                              type="radio"
-                              name="roleFilter"
-                              value="REGULAR"
-                              checked={memberFilter === 'REGULAR'}
-                              onChange={() => setMemberFilter('REGULAR')}
-                              className="w-4 h-4 accent-[#70b438] cursor-pointer"
-                            />
-                            정회원
-                          </label>
-                          <label className="flex items-center gap-1.5 text-xs font-bold text-neutral-700 cursor-pointer">
-                            <input
-                              type="radio"
-                              name="roleFilter"
-                              value="ASSOCIATE"
-                              checked={memberFilter === 'ASSOCIATE'}
-                              onChange={() => setMemberFilter('ASSOCIATE')}
-                              className="w-4 h-4 accent-[#70b438] cursor-pointer"
-                            />
-                            준회원
-                          </label>
-                          <label className="flex items-center gap-1.5 text-xs font-bold text-neutral-700 cursor-pointer">
-                            <input
-                              type="radio"
-                              name="roleFilter"
-                              value="GUEST"
-                              checked={memberFilter === 'GUEST'}
-                              onChange={() => setMemberFilter('GUEST')}
-                              className="w-4 h-4 accent-[#70b438] cursor-pointer"
-                            />
-                            게스트
-                          </label>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 md:gap-4">
-                        {filteredPlayers.map(p => {
-                          const playerStats = sessions.reduce((acc, sess) => {
-                            const found = sess.players.find(sp => sp.playerId === p.id);
-                            if (found) {
-                              acc.playCount += 1;
-                              acc.totalPoints += found.points;
-                              if (found.rank === 1) acc.wins += 1;
-                            }
-                            return acc;
-                          }, { playCount: 0, totalPoints: 0, wins: 0 });
-
-                          return (
-                            <div key={p.id} className="bg-neutral-50/50 border border-neutral-200/60 p-3.5 rounded-xl flex flex-col justify-between">
-                              <div className="flex justify-between items-start">
-                                <div>
-                                  <div className="font-bold text-neutral-800 text-xs md:text-sm flex items-center gap-1.5">
-                                    <span>{p.name}</span>
-                                    <span className={`text-[9px] px-1.5 py-0.5 rounded font-black ${ROLES[p.role]?.badgeColor}`}>
-                                      {ROLES[p.role]?.label}
-                                    </span>
+                          {selectedPlayers.length === 0 ? (
+                            <div className="text-center py-16 bg-neutral-50 rounded-2xl border border-dashed border-neutral-200 text-neutral-400 space-y-2">
+                              <span className="text-3xl block">👥</span>
+                              <p className="text-xs font-bold">좌측 패널에서 참가 멤버를 2명 이상 선택해 주세요.</p>
+                            </div>
+                          ) : (
+                            <div className="space-y-4">
+                              {/* Round Tabs */}
+                              {playCount > 1 && (
+                                <div className="space-y-1.5">
+                                  <label className="block text-xs font-bold text-neutral-400">🔄 기록할 회차 탭 선택</label>
+                                  <div className="flex flex-wrap gap-1.5 bg-neutral-100 p-1.5 rounded-xl border border-neutral-200/50">
+                                    {[...Array(playCount)].map((_, idx) => (
+                                      <button
+                                        key={idx}
+                                        type="button"
+                                        onClick={() => setActiveRound(idx)}
+                                        className={`flex-1 min-w-[65px] py-2 text-xs font-bold rounded-lg transition-all ${activeRound === idx ? 'bg-white text-[#2d5a27] shadow-xs' : 'text-neutral-500 hover:text-neutral-800'}`}
+                                      >
+                                        {idx + 1}회차
+                                      </button>
+                                    ))}
                                   </div>
-                                  <div className="text-[9px] text-neutral-400 mt-1">📅 등록일: {formatDate(p.joinDate)}</div>
+                                </div>
+                              )}
+
+                              {/* Input score grid for active round */}
+                              <div className="bg-neutral-50/60 border border-neutral-200/70 p-4 lg:p-5 rounded-2xl space-y-3 shadow-xs">
+                                <div className="flex justify-between items-center border-b border-neutral-200/50 pb-2">
+                                  <h4 className="text-xs md:text-sm font-bold text-[#2d5a27] flex items-center gap-1.5">
+                                    <span>✍️</span>
+                                    <span>{activeRound + 1}회차 각 플레이어 획득 점수</span>
+                                  </h4>
+                                  <span className="text-[10px] text-neutral-400">숫자만 입력</span>
                                 </div>
                                 
-                                {authLevel === 'ADMIN' && (
-                                  <div className="flex items-center space-x-1">
-                                    <button
-                                      onClick={() => handleOpenEditRoleModal(p)}
-                                      className="text-[10px] text-emerald-600 font-bold bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-md transition border border-emerald-200/50"
-                                    >
-                                      수정
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        triggerConfirm(
-                                          '멤버 삭제',
-                                          `정말로 ${p.name} 부원을 가입 명단에서 영구 제거하시겠습니까?`,
-                                          () => {
-                                            setPlayers(players.filter(item => item.id !== p.id));
-                                            sendRemoteUpdate('DELETE_PLAYER', { playerId: p.id });
-                                            showToast('👋 해당 부원이 제외되었습니다.');
-                                          }
-                                        );
-                                      }}
-                                      className="text-[10px] text-rose-500 font-bold hover:bg-rose-50 px-2 py-1 rounded-md transition"
-                                    >
-                                      삭제
-                                    </button>
-                                  </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                  {selectedPlayers.map(pId => {
+                                    const p = players.find(player => player.id === pId);
+                                    const currentRoundScore = roundScores[activeRound]?.[pId] ?? '';
+                                    return (
+                                      <div key={pId} className="bg-white border border-neutral-200 px-3.5 py-3 rounded-xl flex items-center justify-between shadow-2xs hover:border-emerald-300 transition-colors">
+                                        <span className="font-bold text-neutral-800 text-xs md:text-sm flex flex-col">
+                                          <span>{p?.name}</span>
+                                          {p && <span className="text-[9px] text-neutral-400 font-medium">{ROLES[p.role]?.label}</span>}
+                                        </span>
+                                        <div className="flex items-center space-x-1.5">
+                                          <input
+                                            type="number"
+                                            pattern="[0-9]*"
+                                            inputMode="numeric"
+                                            placeholder="0"
+                                            value={currentRoundScore}
+                                            onChange={(e) => handleRoundScoreChange(activeRound, pId, e.target.value)}
+                                            className="w-24 bg-neutral-50 border border-neutral-200 rounded-lg py-1.5 px-3 text-right text-neutral-900 font-extrabold focus:outline-none focus:border-[#70b438] focus:bg-white text-sm"
+                                          />
+                                          <span className="text-xs text-neutral-400 font-bold">점</span>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              {/* Realtime summary matrix table */}
+                              <div className="p-4 bg-white border border-neutral-200/70 rounded-2xl overflow-x-auto shadow-xs">
+                                <div className="flex justify-between items-center mb-3">
+                                  <h4 className="text-xs font-bold text-neutral-700 flex items-center gap-1.5">
+                                    <span>📊</span>
+                                    <span>실시간 종합 점수 집계 현황</span>
+                                  </h4>
+                                  <span className="text-[10px] text-neutral-400">자동 계산</span>
+                                </div>
+                                <table className="w-full text-left border-collapse">
+                                  <thead>
+                                    <tr className="border-b border-neutral-200 text-neutral-400 text-[10px] uppercase">
+                                      <th className="py-2 px-3 font-bold">플레이어</th>
+                                      {[...Array(playCount)].map((_, rIdx) => (
+                                        <th key={rIdx} className="py-2 px-3 font-bold text-center">{rIdx + 1}R</th>
+                                      ))}
+                                      <th className="py-2 px-3 font-bold text-right text-[#2d5a27]">총 합계</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-neutral-100 text-xs">
+                                    {selectedPlayers.map(pId => {
+                                      const p = players.find(player => player.id === pId);
+                                      let totalSum = 0;
+                                      return (
+                                        <tr key={pId} className="hover:bg-neutral-50">
+                                          <td className="py-2.5 px-3 font-bold text-neutral-800">{p?.name}</td>
+                                          {[...Array(playCount)].map((_, rIdx) => {
+                                            const score = roundScores[rIdx]?.[pId] || 0;
+                                            totalSum += score;
+                                            return (
+                                              <td key={rIdx} className="py-2.5 px-3 text-center text-neutral-500 font-semibold">{score}점</td>
+                                            );
+                                          })}
+                                          <td className="py-2.5 px-3 text-right font-black text-[#2d5a27] text-sm">{totalSum}점</td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+
+                              {/* Save Action Button */}
+                              <div className="pt-2">
+                                {authLevel !== 'GUEST' ? (
+                                  <button
+                                    type="button"
+                                    onClick={handleSaveSession}
+                                    disabled={selectedPlayers.length < 2}
+                                    className={`w-full py-4 px-6 rounded-xl text-center font-extrabold text-sm transition-all shadow-md ${selectedPlayers.length >= 2 ? 'bg-[#70b438] hover:bg-[#5d9a2c] text-white cursor-pointer hover:shadow-lg' : 'bg-neutral-100 text-neutral-400 cursor-not-allowed'}`}
+                                  >
+                                    💾 경기 세션 종료 및 순위 합산 저장
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => showToast('🔑 우측 상단의 등급 버튼을 눌러 자격 인증을 완료해 주십시오.')}
+                                    disabled={selectedPlayers.length < 2}
+                                    className={`w-full py-4 px-6 rounded-xl text-center font-extrabold text-sm transition-all ${selectedPlayers.length >= 2 ? 'bg-amber-100 border border-amber-300 text-amber-800 shadow-xs' : 'bg-neutral-100 text-neutral-400 cursor-not-allowed'}`}
+                                  >
+                                    🔑 정회원 로그인 시 등록 가능
+                                  </button>
                                 )}
                               </div>
-                              <div className="grid grid-cols-3 gap-1.5 mt-3 pt-3 border-t border-neutral-200/60 text-center text-[10px]">
-                                <div>
-                                  <div className="font-bold text-neutral-400">🏅 누적 점수</div>
-                                  <div className="text-xs font-black text-[#5d9a2c] mt-0.5">{playerStats.totalPoints}점</div>
-                                </div>
-                                <div>
-                                  <div className="font-bold text-neutral-400">🎲 참여 횟수</div>
-                                  <div className="text-xs font-black text-neutral-700 mt-0.5">{playerStats.playCount}회</div>
-                                </div>
-                                <div>
-                                  <div className="font-bold text-neutral-400">👑 우승률</div>
-                                  <div className="text-xs font-black text-amber-500 mt-0.5">
-                                    {playerStats.playCount ? Math.round((playerStats.wins / playerStats.playCount) * 100) : 0}%
-                                  </div>
-                                </div>
-                              </div>
                             </div>
+                          )}
+
+                        </div>
+
+                      </div>
+
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. HALL OF FAME VIEW (Podium + Wide Table) */}
+                {activeTab === 'hof' && (
+                  <div className="space-y-6 animate-fade-in">
+                    
+                    {/* Header Banner */}
+                    <div className="bg-gradient-to-r from-[#2d5a27] to-[#4c8c38] text-white p-6 rounded-2xl shadow-xs flex flex-wrap justify-between items-center gap-4">
+                      <div>
+                        <h2 className="text-xl md:text-2xl font-black flex items-center gap-2">
+                          <span>🏆</span>
+                          <span>명예의 전당 (종합 랭킹)</span>
+                        </h2>
+                        <p className="text-xs text-emerald-100 mt-1">참가한 모든 모임 결과를 점수와 순위 가중치로 환산한 공식 종합 명단입니다.</p>
+                      </div>
+                      <div className="bg-white/15 backdrop-blur-md px-4 py-2 rounded-xl border border-white/20 text-xs font-bold">
+                        총 {leaderboardData.length}명의 플레이어
+                      </div>
+                    </div>
+
+                    {/* Top 3 Podium Cards (Desktop 3-column) */}
+                    {leaderboardData.length >= 3 && (
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end pt-4">
+                        
+                        {/* 2nd Place (Silver) */}
+                        <div className="bg-white border-2 border-slate-200 p-5 rounded-2xl shadow-xs text-center relative order-2 md:order-1 hover:shadow-md transition">
+                          <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-slate-100 text-slate-700 border border-slate-300 w-8 h-8 rounded-full flex items-center justify-center font-black text-sm shadow-2xs">
+                            🥈
+                          </div>
+                          <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-2">2ND PLACE</div>
+                          <div className="text-lg font-black text-neutral-900 mt-1">{leaderboardData[1]?.name}</div>
+                          <div className="text-xs text-neutral-400 font-medium mt-0.5">{ROLES[leaderboardData[1]?.role]?.label}</div>
+                          <div className="text-2xl font-black text-slate-700 mt-3">{leaderboardData[1]?.totalPoints}점</div>
+                          <div className="text-[11px] text-neutral-500 mt-2 pt-2 border-t border-neutral-100 flex justify-around">
+                            <span>플레이: <strong>{leaderboardData[1]?.playCount}회</strong></span>
+                            <span>우승: <strong className="text-amber-600">{leaderboardData[1]?.wins}회</strong></span>
+                          </div>
+                        </div>
+
+                        {/* 1st Place (Gold - Taller & Highlighted) */}
+                        <div className="bg-gradient-to-b from-amber-50 to-white border-2 border-amber-300 p-6 rounded-2xl shadow-md text-center relative order-1 md:order-2 md:-translate-y-2 hover:shadow-lg transition">
+                          <div className="absolute -top-5 left-1/2 -translate-x-1/2 bg-amber-400 text-amber-950 border-2 border-amber-200 w-10 h-10 rounded-full flex items-center justify-center font-black text-lg shadow-sm">
+                            🥇
+                          </div>
+                          <div className="text-xs font-extrabold text-amber-700 uppercase tracking-widest mt-2">👑 CHAMPION</div>
+                          <div className="text-xl font-black text-neutral-900 mt-1">{leaderboardData[0]?.name}</div>
+                          <div className="text-xs text-amber-800 font-bold mt-0.5">{ROLES[leaderboardData[0]?.role]?.label}</div>
+                          <div className="text-3xl font-black text-[#2d5a27] mt-3">{leaderboardData[0]?.totalPoints}점</div>
+                          <div className="text-xs text-neutral-600 mt-2.5 pt-2.5 border-t border-amber-100 flex justify-around">
+                            <span>플레이: <strong>{leaderboardData[0]?.playCount}회</strong></span>
+                            <span>우승: <strong className="text-amber-600">{leaderboardData[0]?.wins}회</strong></span>
+                          </div>
+                        </div>
+
+                        {/* 3rd Place (Bronze) */}
+                        <div className="bg-white border-2 border-orange-200 p-5 rounded-2xl shadow-xs text-center relative order-3 hover:shadow-md transition">
+                          <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-orange-100 text-orange-800 border border-orange-300 w-8 h-8 rounded-full flex items-center justify-center font-black text-sm shadow-2xs">
+                            🥉
+                          </div>
+                          <div className="text-xs font-bold text-orange-600 uppercase tracking-wider mt-2">3RD PLACE</div>
+                          <div className="text-lg font-black text-neutral-900 mt-1">{leaderboardData[2]?.name}</div>
+                          <div className="text-xs text-neutral-400 font-medium mt-0.5">{ROLES[leaderboardData[2]?.role]?.label}</div>
+                          <div className="text-2xl font-black text-orange-800 mt-3">{leaderboardData[2]?.totalPoints}점</div>
+                          <div className="text-[11px] text-neutral-500 mt-2 pt-2 border-t border-neutral-100 flex justify-around">
+                            <span>플레이: <strong>{leaderboardData[2]?.playCount}회</strong></span>
+                            <span>우승: <strong className="text-amber-600">{leaderboardData[2]?.wins}회</strong></span>
+                          </div>
+                        </div>
+
+                      </div>
+                    )}
+
+                    {/* Full Leaderboard Table */}
+                    <div className="bg-white border border-neutral-200/70 rounded-2xl overflow-hidden shadow-xs">
+                      <div className="p-4 md:p-5 border-b border-neutral-100 flex justify-between items-center">
+                        <h3 className="text-sm md:text-base font-bold text-neutral-900 flex items-center gap-1.5">
+                          <span>📋</span>
+                          <span>전체 회원 순위표</span>
+                        </h3>
+                        <span className="text-xs text-neutral-400">실시간 누적 집계</span>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                          <thead>
+                            <tr className="bg-neutral-50/80 text-neutral-400 text-xs border-b border-neutral-200/60">
+                              <th className="py-3.5 px-4 font-bold w-16 text-center">순위</th>
+                              <th className="py-3.5 px-4 font-bold">플레이어</th>
+                              <th className="py-3.5 px-4 font-bold text-center">누적 총점</th>
+                              <th className="py-3.5 px-4 font-bold text-center">플레이 횟수</th>
+                              <th className="py-3.5 px-4 font-bold text-center">우승 (1위)</th>
+                              <th className="py-3.5 px-4 font-bold text-center">평균 기대 순위</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-neutral-100 text-xs md:text-sm">
+                            {leaderboardData.map((player, idx) => {
+                              const rank = idx + 1;
+                              const expectedRank = player.playCount ? (player.totalRank / player.playCount).toFixed(1) : '-';
+                              
+                              let rankBadge = 'text-neutral-600 bg-neutral-100';
+                              let medal = '';
+                              if (rank === 1) {
+                                medal = '🥇';
+                                rankBadge = 'bg-amber-100 text-amber-900 border border-amber-300 font-black';
+                              } else if (rank === 2) {
+                                medal = '🥈';
+                                rankBadge = 'bg-slate-100 text-slate-800 border border-slate-300 font-black';
+                              } else if (rank === 3) {
+                                medal = '🥉';
+                                rankBadge = 'bg-orange-100 text-orange-900 border border-orange-300 font-black';
+                              }
+
+                              return (
+                                <tr key={player.id} className="hover:bg-neutral-50/70 transition-colors">
+                                  <td className="py-3.5 px-4 text-center">
+                                    <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs ${rankBadge}`}>
+                                      {medal || rank}
+                                    </span>
+                                  </td>
+                                  <td className="py-3.5 px-4 font-bold text-neutral-900 flex items-center space-x-2">
+                                    <span className="text-sm md:text-base">{player.name}</span>
+                                    <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${ROLES[player.role]?.badgeColor}`}>
+                                      {ROLES[player.role]?.label}
+                                    </span>
+                                  </td>
+                                  <td className="py-3.5 px-4 text-center text-base md:text-lg font-black text-[#2d5a27]">
+                                    {player.totalPoints} <span className="text-xs text-neutral-400 font-bold">점</span>
+                                  </td>
+                                  <td className="py-3.5 px-4 text-center text-neutral-600 font-bold">{player.playCount}회</td>
+                                  <td className="py-3.5 px-4 text-center font-black text-amber-600">{player.wins}회</td>
+                                  <td className="py-3.5 px-4 text-center text-neutral-500 font-semibold">
+                                    {expectedRank !== '-' ? `${expectedRank} 위` : '-'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+
+                            {leaderboardData.length === 0 && (
+                              <tr>
+                                <td colSpan="6" className="py-12 text-center text-neutral-400 text-sm font-medium">
+                                  아직 기록된 경기 결과가 없습니다.
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. PLAYERS VIEW (Desktop 4-Column Grid) */}
+                {activeTab === 'players' && (
+                  <div className="space-y-6 animate-fade-in">
+                    
+                    {/* Header & Filter Bar */}
+                    <div className="bg-white border border-neutral-200/70 p-5 rounded-2xl shadow-xs flex flex-wrap justify-between items-center gap-4">
+                      <div>
+                        <h2 className="text-lg md:text-xl font-black text-neutral-900 flex items-center gap-2">
+                          <span>👥</span>
+                          <span>동아리 회원 관리 ({filteredPlayers.length}명)</span>
+                        </h2>
+                        <p className="text-xs text-neutral-400 mt-0.5">역할별 회원 목록을 확인하고 권한을 관리하세요.</p>
+                      </div>
+
+                      {/* Role Filter Chips */}
+                      <div className="flex flex-wrap gap-1.5 bg-neutral-100 p-1.5 rounded-xl border border-neutral-200/50">
+                        {['ALL', 'REGULAR', 'ASSOCIATE', 'GUEST'].map((rKey) => {
+                          const labelMap = { ALL: '전체', REGULAR: '정회원', ASSOCIATE: '준회원', GUEST: '게스트' };
+                          return (
+                            <button
+                              key={rKey}
+                              type="button"
+                              onClick={() => setMemberFilter(rKey)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${memberFilter === rKey ? 'bg-white text-[#2d5a27] shadow-xs' : 'text-neutral-500 hover:text-neutral-800'}`}
+                            >
+                              {labelMap[rKey]}
+                            </button>
                           );
                         })}
                       </div>
                     </div>
-                  </div>
-                )}
 
-                {/* 5. DRAWER VIEW: GAMES */}
-                {activeTab === 'games' && (
-                  <div className="space-y-4 animate-fade-in">
-                    
-                    <div className="flex bg-neutral-100/90 p-1 rounded-xl border border-neutral-200/60">
-                      <button
-                        type="button"
-                        onClick={() => setGameSubTab('list')}
-                        className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${gameSubTab === 'list' ? 'bg-white text-[#5d9a2c] shadow-xs' : 'text-neutral-500 hover:text-neutral-800'}`}
-                      >
-                        🧩 보드게임 목록 ({games.length}종)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setGameSubTab('add')}
-                        className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${gameSubTab === 'add' ? 'bg-white text-[#5d9a2c] shadow-xs' : 'text-neutral-500 hover:text-neutral-800'}`}
-                      >
-                        ➕ 보드게임 추가
-                      </button>
-                    </div>
+                    {/* Main Layout: Add Player (Admin) + Players Cards Grid */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                      
+                      {/* Left: Add Member Form (Only for Admin) - 4 cols */}
+                      <div className="lg:col-span-4 bg-white border border-neutral-200/70 p-5 rounded-2xl shadow-xs space-y-4">
+                        <div className="flex justify-between items-center border-b border-neutral-100 pb-3">
+                          <h3 className="text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                            <span>➕</span>
+                            <span>신규 회원 등록</span>
+                          </h3>
+                          {authLevel !== 'ADMIN' && <span className="text-rose-600 bg-rose-50 text-[10px] font-bold px-2 py-0.5 rounded border border-rose-200">운영진 전용</span>}
+                        </div>
 
-                    {/* SUB-TAB 1: Board game List */}
-                    {gameSubTab === 'list' && (
-                      <div className="bg-white border border-neutral-200/60 p-4 rounded-xl shadow-xs">
-                        <h3 className="text-sm md:text-base font-bold text-[#2d5a27] mb-3">🧩 동아리 보유 보드게임 목록</h3>
-                        
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                          {games.map(g => (
-                            <div key={g.id} className="bg-neutral-50/50 border border-neutral-200/60 p-3.5 rounded-xl flex flex-col justify-between gap-2.5">
-                              <div>
-                                <div className="flex justify-between items-start gap-1.5">
+                        {authLevel === 'ADMIN' ? (
+                          <form onSubmit={handleAddPlayer} className="space-y-3.5">
+                            <div>
+                              <label className="block text-xs font-bold text-neutral-500 mb-1">회원 이름 (닉네임)</label>
+                              <input
+                                type="text"
+                                required
+                                placeholder="예: 홍길동 대리"
+                                value={newPlayerName}
+                                onChange={(e) => setNewPlayerName(e.target.value)}
+                                className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
+                              />
+                            </div>
+                            
+                            <div>
+                              <label className="block text-xs font-bold text-neutral-500 mb-1">동아리 내 직급/역할 설정</label>
+                              <select
+                                value={newPlayerRole}
+                                onChange={(e) => setNewPlayerRole(e.target.value)}
+                                className="w-full bg-neutral-50 border border-neutral-200 text-neutral-800 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:border-[#70b438]"
+                              >
+                                <option value="PRESIDENT">👑 회장 (최대 1명)</option>
+                                <option value="TREASURER">💼 총무 (최대 1명)</option>
+                                <option value="REGULAR">🌳 정회원</option>
+                                <option value="ASSOCIATE">🌱 준회원</option>
+                                <option value="GUEST">👤 게스트</option>
+                              </select>
+                            </div>
+
+                            <button type="submit" className="w-full bg-[#70b438] hover:bg-[#5d9a2c] text-white font-bold text-xs py-3 rounded-xl transition shadow-xs">
+                              회원 등록 완료
+                            </button>
+                          </form>
+                        ) : (
+                          <div className="text-center py-6 bg-neutral-50 rounded-xl border border-dashed border-neutral-200 p-3">
+                            <p className="text-xs text-neutral-500 font-medium leading-relaxed">
+                              🔒 회원 등록 및 등급 수정 권한은 회장 또는 총무 로그인 상태에서만 가능합니다.
+                            </p>
+                            <button
+                              onClick={handleAuthToggle}
+                              className="mt-3 text-xs font-bold bg-[#fff3e0] text-amber-800 px-3.5 py-2 rounded-xl border border-amber-300 transition"
+                            >
+                              👑 운영진 로그인
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Right: Players Grid (8 cols, 2~3 cards per row) */}
+                      <div className="lg:col-span-8">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                          {filteredPlayers.map(p => {
+                            const playerStats = sessions.reduce((acc, sess) => {
+                              const found = sess.players.find(sp => sp.playerId === p.id);
+                              if (found) {
+                                acc.playCount += 1;
+                                acc.totalPoints += found.points;
+                                if (found.rank === 1) acc.wins += 1;
+                              }
+                              return acc;
+                            }, { playCount: 0, totalPoints: 0, wins: 0 });
+
+                            return (
+                              <div key={p.id} className="bg-white border border-neutral-200/70 p-4 rounded-2xl shadow-2xs hover:shadow-xs hover:border-emerald-200 transition-all flex flex-col justify-between gap-3">
+                                <div className="flex justify-between items-start gap-2">
                                   <div>
-                                    <span className="font-bold text-neutral-850 text-xs md:text-sm">{g.name}</span>
-                                    <span className="text-[9px] bg-[#e8f5e9] text-[#5d9a2c] px-2 py-0.5 rounded-md border border-[#c5e1a5]/50 font-bold ml-2 inline-block">
-                                      {g.genre || '전략'}
+                                    <div className="font-extrabold text-neutral-900 text-sm md:text-base flex items-center gap-1.5">
+                                      <span>{p.name}</span>
+                                    </div>
+                                    <span className={`text-[9px] px-2 py-0.5 rounded font-bold mt-1 inline-block ${ROLES[p.role]?.badgeColor}`}>
+                                      {ROLES[p.role]?.label}
                                     </span>
+                                    <div className="text-[10px] text-neutral-400 mt-1">📅 가입: {formatDate(p.joinDate) || '기본'}</div>
                                   </div>
                                   
-                                  {authLevel !== 'GUEST' && (
+                                  {authLevel === 'ADMIN' && (
                                     <div className="flex items-center gap-1">
                                       <button
-                                        onClick={() => handleOpenEditGameModal(g)}
-                                        className="text-[10px] text-emerald-600 font-bold bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200/50 transition"
+                                        onClick={() => handleOpenEditRoleModal(p)}
+                                        className="text-[11px] text-emerald-700 font-bold bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg transition border border-emerald-200/60"
                                       >
                                         수정
                                       </button>
                                       <button
                                         onClick={() => {
                                           triggerConfirm(
-                                            '보드게임 삭제',
-                                            `정말로 '${g.name}' 게임을 목록에서 제외하시겠습니까?`,
+                                            '멤버 삭제',
+                                            `정말로 ${p.name} 부원을 가입 명단에서 영구 제거하시겠습니까?`,
                                             () => {
-                                              setGames(games.filter(item => item.id !== g.id));
-                                              sendRemoteUpdate('DELETE_GAME', { gameId: g.id });
-                                              showToast('🗑️ 보드게임이 제외되었습니다.');
+                                              setPlayers(players.filter(item => item.id !== p.id));
+                                              sendRemoteUpdate('DELETE_PLAYER', { playerId: p.id });
+                                              showToast('👋 해당 부원이 제외되었습니다.');
                                             }
                                           );
                                         }}
-                                        className="text-[10px] text-rose-500 font-bold hover:bg-rose-50 px-2 py-0.5 rounded-md transition"
+                                        className="text-[11px] text-rose-500 font-bold hover:bg-rose-50 px-2 py-1 rounded-lg transition"
                                       >
                                         삭제
                                       </button>
                                     </div>
                                   )}
                                 </div>
-                                <p className="text-[10px] md:text-xs text-neutral-500 mt-1.5 leading-normal">{g.desc}</p>
-                              </div>
 
-                              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-200/40 text-[10px] md:text-xs">
+                                <div className="grid grid-cols-3 gap-2 pt-3 border-t border-neutral-100 text-center bg-neutral-50/50 p-2.5 rounded-xl">
+                                  <div>
+                                    <div className="font-bold text-neutral-400 text-[10px]">총점</div>
+                                    <div className="text-xs font-black text-[#2d5a27] mt-0.5">{playerStats.totalPoints}점</div>
+                                  </div>
+                                  <div>
+                                    <div className="font-bold text-neutral-400 text-[10px]">참여</div>
+                                    <div className="text-xs font-black text-neutral-700 mt-0.5">{playerStats.playCount}회</div>
+                                  </div>
+                                  <div>
+                                    <div className="font-bold text-neutral-400 text-[10px]">승률</div>
+                                    <div className="text-xs font-black text-amber-600 mt-0.5">
+                                      {playerStats.playCount ? Math.round((playerStats.wins / playerStats.playCount) * 100) : 0}%
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. GAMES VIEW (Desktop 4-Column Card Grid) */}
+                {activeTab === 'games' && (
+                  <div className="space-y-6 animate-fade-in">
+                    
+                    {/* Sub-tab & Header Control */}
+                    <div className="bg-white border border-neutral-200/70 p-5 rounded-2xl shadow-xs flex flex-wrap justify-between items-center gap-4">
+                      <div>
+                        <h2 className="text-lg md:text-xl font-black text-neutral-900 flex items-center gap-2">
+                          <span>🧩</span>
+                          <span>보드게임 라이브러리 ({games.length}종)</span>
+                        </h2>
+                        <p className="text-xs text-neutral-400 mt-0.5">동아리에서 보유 및 플레이하는 보드게임 상세 정보입니다.</p>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setGameSubTab('list')}
+                          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all ${gameSubTab === 'list' ? 'bg-[#e8f5e9] text-[#2d5a27] shadow-xs' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'}`}
+                        >
+                          🧩 목록 보기
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGameSubTab('add')}
+                          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all ${gameSubTab === 'add' ? 'bg-[#e8f5e9] text-[#2d5a27] shadow-xs' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'}`}
+                        >
+                          ➕ 새 게임 추가
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* SUB-TAB 1: Board Game Cards Grid (4-col on desktop) */}
+                    {gameSubTab === 'list' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {games.map(g => (
+                          <div key={g.id} className="bg-white border border-neutral-200/70 p-5 rounded-2xl shadow-2xs hover:shadow-sm hover:border-emerald-300 transition-all flex flex-col justify-between gap-3">
+                            <div>
+                              <div className="flex justify-between items-start gap-2">
                                 <div>
-                                  <span className="text-neutral-400 block font-bold text-[8px] md:text-[9px] uppercase">👥 가능 인원</span>
-                                  <span className="font-bold text-neutral-700">{g.playersRange || '-'}명</span>
+                                  <h3 className="font-black text-neutral-900 text-base">{g.name}</h3>
+                                  <span className="text-[10px] bg-[#e8f5e9] text-[#2d5a27] px-2.5 py-0.5 rounded-full border border-[#c5e1a5]/60 font-extrabold mt-1 inline-block">
+                                    {g.genre || '전략'}
+                                  </span>
+                                </div>
+                                
+                                {authLevel !== 'GUEST' && (
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      onClick={() => handleOpenEditGameModal(g)}
+                                      className="text-[10px] text-emerald-700 font-bold bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg border border-emerald-200/60 transition"
+                                    >
+                                      수정
+                                    </button>
+                                    <button
+                                      onClick={() => {
+                                        triggerConfirm(
+                                          '보드게임 삭제',
+                                          `정말로 '${g.name}' 게임을 목록에서 제외하시겠습니까?`,
+                                          () => {
+                                            setGames(games.filter(item => item.id !== g.id));
+                                            sendRemoteUpdate('DELETE_GAME', { gameId: g.id });
+                                            showToast('🗑️ 보드게임이 제외되었습니다.');
+                                          }
+                                        );
+                                      }}
+                                      className="text-[10px] text-rose-500 font-bold hover:bg-rose-50 px-2 py-1 rounded-lg transition"
+                                    >
+                                      삭제
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                              <p className="text-xs text-neutral-600 mt-2.5 leading-relaxed line-clamp-3">{g.desc}</p>
+                            </div>
+
+                            <div className="space-y-2 pt-3 border-t border-neutral-100">
+                              <div className="grid grid-cols-3 gap-1 text-[11px] bg-neutral-50 p-2.5 rounded-xl text-center">
+                                <div>
+                                  <span className="text-neutral-400 block font-bold text-[9px] uppercase">👥 인원</span>
+                                  <span className="font-extrabold text-neutral-800">{g.playersRange || '-'}인</span>
                                 </div>
                                 <div>
-                                  <span className="text-neutral-400 block font-bold text-[8px] md:text-[9px] uppercase">✨ 최적 인원</span>
-                                  <span className="font-bold text-neutral-700">{g.bestPlayers || '-'}명</span>
+                                  <span className="text-neutral-400 block font-bold text-[9px] uppercase">✨ 추천</span>
+                                  <span className="font-extrabold text-[#2d5a27]">{g.bestPlayers || '-'}인</span>
                                 </div>
                                 <div>
-                                  <span className="text-neutral-400 block font-bold text-[8px] md:text-[9px] uppercase">🏠 보유 여부</span>
-                                  <span className="font-bold text-neutral-700 truncate block max-w-full">{g.owner || '동아리'}</span>
+                                  <span className="text-neutral-400 block font-bold text-[9px] uppercase">🏠 소유</span>
+                                  <span className="font-extrabold text-neutral-800 truncate block">{g.owner || '동아리'}</span>
                                 </div>
                               </div>
 
                               {g.note && (
-                                <div className="text-[9px] md:text-[10px] text-neutral-500 bg-neutral-100/80 px-2 py-1.5 rounded-lg border border-neutral-200/20">
-                                  💡 참고사항: {g.note}
+                                <div className="text-[10px] text-neutral-500 bg-amber-50/60 border border-amber-200/50 px-2.5 py-1.5 rounded-lg flex items-center gap-1">
+                                  <span>💡</span>
+                                  <span className="truncate">{g.note}</span>
                                 </div>
                               )}
                             </div>
-                          ))}
-                        </div>
+                          </div>
+                        ))}
                       </div>
                     )}
 
-                    {/* SUB-TAB 2: Add Board game Form */}
+                    {/* SUB-TAB 2: Add Board Game Form */}
                     {gameSubTab === 'add' && (
-                      <div className="bg-white border border-neutral-200/60 p-4 rounded-xl shadow-xs">
-                        <div className="flex justify-between items-center mb-3">
-                          <h3 className="text-sm md:text-base font-bold text-neutral-900">➕ 새 보드게임 추가 등록</h3>
+                      <div className="max-w-3xl mx-auto bg-white border border-neutral-200/70 p-6 md:p-8 rounded-2xl shadow-xs space-y-5">
+                        <div className="flex justify-between items-center border-b border-neutral-100 pb-4">
+                          <div>
+                            <h3 className="text-base md:text-lg font-black text-neutral-900">➕ 새 보드게임 등록</h3>
+                            <p className="text-xs text-neutral-400 mt-0.5">보드게임 정보와 최적 인원, 소유자를 기재해 등록하세요.</p>
+                          </div>
                           {authLevel === 'GUEST' && (
-                            <span className="text-rose-600 bg-rose-50 text-[9px] font-bold px-1.5 py-0.5 rounded border border-rose-200">정회원 이상 가능</span>
+                            <span className="text-rose-600 bg-rose-50 text-xs font-bold px-2.5 py-1 rounded-xl border border-rose-200">정회원 전용</span>
                           )}
                         </div>
 
                         {authLevel !== 'GUEST' ? (
-                          <form onSubmit={handleAddGame} className="space-y-3">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <form onSubmit={handleAddGame} className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                               <div>
-                                <label className="block text-[10px] font-bold text-neutral-400 mb-1">게임명</label>
+                                <label className="block text-xs font-bold text-neutral-500 mb-1">게임명</label>
                                 <input
                                   type="text"
                                   required
-                                  placeholder="예: 루미큐브"
+                                  placeholder="예: 스플렌더"
                                   value={newGameName}
                                   onChange={(e) => setNewGameName(e.target.value)}
-                                  className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
+                                  className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
                                 />
                               </div>
                               
                               <div>
                                 <div className="flex items-center justify-between mb-1">
-                                  <label className="block text-[10px] font-bold text-neutral-400">장르</label>
+                                  <label className="block text-xs font-bold text-neutral-500">장르</label>
                                   <button
                                     type="button"
                                     onClick={() => setIsGenreInfoModalOpen(true)}
-                                    className="text-[#5d9a2c] hover:underline flex items-center gap-0.5 text-[9px] font-bold focus:outline-none"
+                                    className="text-[#5d9a2c] hover:underline text-[10px] font-bold"
                                   >
                                     장르 설명 가이드 ❓
                                   </button>
@@ -2199,7 +2542,7 @@
                                 <select
                                   value={newGameGenre}
                                   onChange={(e) => setNewGameGenre(e.target.value)}
-                                  className="w-full bg-neutral-50 border border-neutral-200 text-neutral-800 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
+                                  className="w-full bg-neutral-50 border border-neutral-200 text-neutral-800 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
                                 >
                                   <option value="전략">전략 (Strategy / Eurogame)</option>
                                   <option value="카드 / 트릭테이킹">카드 / 트릭테이킹 (Card / Trick-taking)</option>
@@ -2213,75 +2556,75 @@
                               </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                               <div>
-                                <label className="block text-[10px] font-bold text-neutral-400 mb-1">👥 가능 인원</label>
+                                <label className="block text-xs font-bold text-neutral-500 mb-1">👥 가능 인원</label>
                                 <input
                                   type="text"
                                   placeholder="예: 2~4"
                                   value={newGamePlayersRange}
                                   onChange={(e) => setNewGamePlayersRange(e.target.value)}
-                                  className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
+                                  className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
                                 />
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold text-neutral-400 mb-1">✨ 최적 인원</label>
+                                <label className="block text-xs font-bold text-neutral-500 mb-1">✨ 최적 인원</label>
                                 <input
                                   type="text"
-                                  placeholder="예: 3~4"
+                                  placeholder="예: 4"
                                   value={newGameBestPlayers}
                                   onChange={(e) => setNewGameBestPlayers(e.target.value)}
-                                  className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
+                                  className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
                                 />
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold text-neutral-400 mb-1">🏠 보유 여부</label>
+                                <label className="block text-xs font-bold text-neutral-500 mb-1">🏠 소유자 / 보관</label>
                                 <input
                                   type="text"
-                                  placeholder="예: 선화 / 동아리방"
+                                  placeholder="예: 계환 / 동아리방"
                                   value={newGameOwner}
                                   onChange={(e) => setNewGameOwner(e.target.value)}
-                                  className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
+                                  className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
                                 />
                               </div>
                             </div>
 
                             <div>
-                              <label className="block text-[10px] font-bold text-neutral-400 mb-1">핵심 설명</label>
+                              <label className="block text-xs font-bold text-neutral-500 mb-1">핵심 설명 및 특징</label>
                               <textarea
-                                placeholder="보드게임의 방식 및 목표에 대한 간단한 한 줄 요약"
+                                placeholder="보드게임의 룰 요약이나 재미 포인트를 적어주세요."
                                 value={newGameDesc}
                                 onChange={(e) => setNewGameDesc(e.target.value)}
-                                rows="2"
-                                className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-xs resize-none font-semibold focus:outline-none focus:border-[#70b438]"
+                                rows="3"
+                                className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3.5 py-2.5 text-xs resize-none font-semibold focus:outline-none focus:border-[#70b438]"
                               ></textarea>
                             </div>
 
                             <div>
-                              <label className="block text-[10px] font-bold text-neutral-400 mb-1">💡 참고 사항 및 비고 (선택)</label>
+                              <label className="block text-xs font-bold text-neutral-500 mb-1">💡 참고 사항 및 비고 (선택)</label>
                               <input
                                 type="text"
-                                placeholder="플레이 소요 시간이나 규칙 주의점 등 기재"
+                                placeholder="예: 2시간 이상 소요, 슬리브 완료 등"
                                 value={newGameNote}
                                 onChange={(e) => setNewGameNote(e.target.value)}
-                                className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
+                                className="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#70b438]"
                               />
                             </div>
 
-                            <button type="submit" className="w-full bg-[#70b438] hover:bg-[#5d9a2c] text-white font-bold text-xs py-2.5 rounded-xl">
-                              보드게임 추가하기
+                            <button type="submit" className="w-full bg-[#70b438] hover:bg-[#5d9a2c] text-white font-bold text-xs py-3.5 rounded-xl transition shadow-xs">
+                              보드게임 라이브러리에 추가하기
                             </button>
                           </form>
                         ) : (
-                          <div className="text-center py-6 bg-neutral-50 rounded-xl border border-dashed border-neutral-200">
-                            <p className="text-[10px] text-neutral-400 font-bold mt-1.5 leading-normal px-2">
-                              🔒 보유 보드게임 리스트의 변경 및 추가는 정회원 이상의 자격 등급 로그인이 필요합니다.
+                          <div className="text-center py-10 bg-neutral-50 rounded-2xl border border-dashed border-neutral-200 p-4">
+                            <p className="text-xs text-neutral-500 font-medium">
+                              🔒 보유 보드게임 추가 및 편집은 정회원 이상의 로그인이 필요합니다.
                             </p>
                             <button
                               onClick={handleAuthToggle}
-                              className="mt-3 text-[10px] font-black bg-[#e8f5e9] text-[#5d9a2c] px-3 py-1.5 rounded-lg border border-[#c5e1a5]"
+                              className="mt-3 text-xs font-bold bg-[#e8f5e9] text-[#2d5a27] px-4 py-2 rounded-xl border border-[#c5e1a5]"
                             >
-                              정회원 이상 로그인
+                              정회원 로그인
                             </button>
                           </div>
                         )}
@@ -2290,29 +2633,39 @@
                   </div>
                 )}
 
-                {/* 6. DRAWER VIEW: HISTORY */}
+                {/* 6. HISTORY VIEW (Desktop 2-Column Cards) */}
                 {activeTab === 'history' && (
-                  <div className="space-y-4 animate-fade-in">
-                    <div className="flex justify-between items-center">
-                      <h2 className="text-base md:text-lg font-bold text-neutral-900">
-                        📜 전체 모임 히스토리 ({getRecentDailyMeetings().length}회)
-                      </h2>
-                      {authLevel !== 'ADMIN' && <span className="text-amber-600 bg-amber-50 text-[9px] font-bold px-1.5 py-0.5 rounded border border-amber-200">운영진만 일괄삭제 가능</span>}
+                  <div className="space-y-6 animate-fade-in">
+                    <div className="bg-white border border-neutral-200/70 p-5 rounded-2xl shadow-xs flex flex-wrap justify-between items-center gap-4">
+                      <div>
+                        <h2 className="text-lg md:text-xl font-black text-neutral-900 flex items-center gap-2">
+                          <span>📜</span>
+                          <span>전체 모임 히스토리 ({getRecentDailyMeetings().length}회차)</span>
+                        </h2>
+                        <p className="text-xs text-neutral-400 mt-0.5">역대 모든 모임의 게임 결과와 대화 기록입니다.</p>
+                      </div>
+                      {authLevel === 'ADMIN' && (
+                        <span className="text-amber-700 bg-amber-50 text-xs font-bold px-3 py-1.5 rounded-xl border border-amber-200">
+                          👑 운영진 일괄 삭제 권한 보유
+                        </span>
+                      )}
                     </div>
 
-                    <div className="space-y-3">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                       {getRecentDailyMeetings().map(meeting => {
                         const hasComments = comments[meeting.date] || [];
                         const isCommentOpen = activeCommentDate === meeting.date;
 
                         return (
-                          <div key={meeting.date} className="bg-white border border-neutral-200/60 rounded-xl overflow-hidden shadow-xs">
-                            <div className="bg-neutral-50/80 px-4 py-2.5 border-b border-neutral-200/40 flex justify-between items-center">
+                          <div key={meeting.date} className="bg-white border border-neutral-200/70 rounded-2xl overflow-hidden shadow-2xs hover:shadow-xs transition">
+                            <div className="bg-neutral-50/90 px-5 py-3.5 border-b border-neutral-200/60 flex justify-between items-center">
                               <div className="flex items-center space-x-2.5">
-                                <span className="bg-white border border-neutral-200 text-neutral-500 text-[10px] px-2 py-0.5 rounded-md font-bold">📅 {formatDate(meeting.date)}</span>
-                                <div className="flex flex-wrap gap-1 max-w-[160px] md:max-w-md">
+                                <span className="bg-white border border-neutral-200 text-neutral-800 text-xs px-2.5 py-1 rounded-lg font-black">
+                                  🗓️ {formatDate(meeting.date)}
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
                                   {meeting.games.map((gName, idx) => (
-                                    <span key={idx} className="text-[9px] font-bold text-[#5d9a2c] bg-emerald-50 px-1.5 py-0.2 border border-[#c5e1a5]/30 rounded">
+                                    <span key={idx} className="text-[10px] font-bold text-[#2d5a27] bg-[#e8f5e9] px-2 py-0.5 border border-[#c5e1a5]/50 rounded-md">
                                       🎮 {gName}
                                     </span>
                                   ))}
@@ -2322,100 +2675,92 @@
                               {authLevel === 'ADMIN' && (
                                 <button 
                                   onClick={() => handleDeleteDailySessions(meeting.date)}
-                                  className="text-[10px] text-rose-500 hover:text-rose-600 font-bold px-2 py-1"
+                                  className="text-xs text-rose-500 hover:text-rose-700 font-bold px-2 py-1 rounded-lg hover:bg-rose-50 transition"
                                 >
                                   일괄 삭제
                                 </button>
                               )}
                             </div>
 
-                            <div className="p-3">
+                            <div className="p-4 space-y-3">
                               {!isCommentOpen ? (
-                                <div className="overflow-x-auto no-scrollbar">
-                                  <div className="flex items-center space-x-3 min-w-max">
-                                    {meeting.players.map(sp => {
-                                      const plObj = players.find(p => p.id === sp.playerId);
-                                      let badgeBg = 'bg-neutral-50 border border-neutral-200 text-neutral-700';
-                                      if (sp.rank === 1) badgeBg = 'bg-amber-50 border border-amber-200/50 text-amber-700';
-                                      else if (sp.rank === 2) badgeBg = 'bg-slate-50/50 border border-slate-200/50 text-slate-700';
-                                      else if (sp.rank === 3) badgeBg = 'bg-orange-50 border border-orange-200/50 text-orange-700';
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                  {meeting.players.map(sp => {
+                                    const plObj = players.find(p => p.id === sp.playerId);
+                                    let badgeBg = 'bg-neutral-50 border border-neutral-200 text-neutral-700';
+                                    if (sp.rank === 1) badgeBg = 'bg-amber-50 border border-amber-300 text-amber-900';
+                                    else if (sp.rank === 2) badgeBg = 'bg-slate-50 border border-slate-300 text-slate-800';
+                                    else if (sp.rank === 3) badgeBg = 'bg-orange-50 border border-orange-300 text-orange-900';
 
-                                      return (
-                                        <div key={sp.playerId} className={`p-2.5 rounded-lg flex items-center space-x-2 ${badgeBg} text-xs`}>
-                                          <span className="w-5 h-5 rounded-full bg-white border border-neutral-200 font-black text-[9px] flex items-center justify-center">
-                                            {sp.rank}
-                                          </span>
-                                          <div>
-                                            <div className="font-bold text-[11px] leading-tight flex items-center gap-1">
-                                              <span>{plObj?.name || '탈퇴원'}</span>
-                                              {plObj && (
-                                                <span className={`text-[8px] px-1 rounded font-normal scale-90 ${ROLES[plObj.role]?.badgeColor}`}>
-                                                  {ROLES[plObj.role]?.label}
-                                                </span>
-                                              )}
-                                            </div>
-                                            <div className="text-[10px] font-bold opacity-90">총 {sp.points}점</div>
+                                    return (
+                                      <div key={sp.playerId} className={`p-2.5 rounded-xl flex items-center space-x-2 ${badgeBg} text-xs shadow-2xs`}>
+                                        <span className="w-6 h-6 rounded-full bg-white border border-neutral-200 font-black text-xs flex items-center justify-center shrink-0">
+                                          {sp.rank}
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="font-bold text-xs truncate flex items-center gap-1">
+                                            <span>{plObj?.name || '탈퇴원'}</span>
                                           </div>
+                                          <div className="text-[11px] font-black text-[#2d5a27]">{sp.points}점</div>
                                         </div>
-                                      );
-                                    })}
-                                  </div>
+                                      </div>
+                                    );
+                                  })}
                                 </div>
                               ) : (
                                 <div className="space-y-3">
-                                  <div className="space-y-2 pr-1 max-h-[160px] overflow-y-auto no-scrollbar">
+                                  <div className="space-y-2 pr-1 max-h-[200px] overflow-y-auto">
                                     {hasComments.map(c => {
                                       const writer = players.find(p => p.id === c.playerId);
                                       return (
-                                        <div key={c.id} className="bg-neutral-50 p-2.5 rounded-xl text-xs relative border border-neutral-100">
-                                          <div className="flex justify-between items-center mb-1 pr-5">
-                                            <span className="font-bold text-neutral-850 flex items-center gap-1">
+                                        <div key={c.id} className="bg-neutral-50 p-3 rounded-xl text-xs relative border border-neutral-200/60 shadow-2xs">
+                                          <div className="flex justify-between items-center mb-1 pr-6">
+                                            <span className="font-bold text-neutral-900 flex items-center gap-1.5">
                                               {writer?.name || '기타'}
                                               {writer && (
-                                                <span className={`text-[8px] px-1 rounded font-normal scale-90 ${ROLES[writer.role]?.badgeColor}`}>
+                                                <span className={`text-[8px] px-1.5 py-0.5 rounded font-bold ${ROLES[writer.role]?.badgeColor}`}>
                                                   {ROLES[writer.role]?.label}
                                                 </span>
                                               )}
                                             </span>
                                             <span className="text-[10px] text-neutral-400">🕒 {c.timestamp}</span>
                                           </div>
-                                          <p className="text-neutral-600 leading-relaxed break-all pr-5">{c.text}</p>
+                                          <p className="text-neutral-700 leading-relaxed break-all pr-6">{c.text}</p>
                                           
-                                          {/* 내 댓글 소유권 증명 및 삭제 제어 */}
                                           {(authLevel === 'ADMIN' || currentUserId === c.playerId) && (
                                             <button 
                                               onClick={() => handleDeleteComment(meeting.date, c.id)}
-                                              className="absolute top-2 right-3 text-rose-500 text-xs font-bold hover:text-rose-700"
+                                              className="absolute top-2 right-2 text-rose-500 text-xs font-bold hover:text-rose-700 p-1"
                                             >
-                                              ×
+                                              ✕
                                             </button>
                                           )}
                                         </div>
                                       );
                                     })}
                                     {hasComments.length === 0 && (
-                                      <div className="text-center py-8 text-neutral-400 text-xs font-semibold">
+                                      <div className="text-center py-6 text-neutral-400 text-xs font-medium">
                                         💬 등록된 댓글이 아직 없습니다.
                                       </div>
                                     )}
                                   </div>
                                   
                                   {currentUserId ? (
-                                    <div className="bg-neutral-50 p-2.5 rounded-xl space-y-2 border border-neutral-200/50">
-                                      <div className="flex gap-1 items-center">
-                                        <span className="text-xs font-bold text-neutral-700 bg-white border border-neutral-200 px-3 py-1.5 rounded-lg flex items-center shrink-0">
+                                    <div className="bg-neutral-50 p-2.5 rounded-xl space-y-2 border border-neutral-200">
+                                      <div className="flex gap-2 items-center">
+                                        <span className="text-xs font-bold text-neutral-700 bg-white border border-neutral-200 px-3 py-2 rounded-lg shrink-0">
                                           👤 {players.find(p => p.id === currentUserId)?.name || '기타'}
                                         </span>
                                         <input
                                           type="text"
-                                          placeholder="댓글을 적어주세요."
+                                          placeholder="댓글을 작성해 주세요..."
                                           value={commentTextInput}
                                           onChange={(e) => setCommentTextInput(e.target.value)}
-                                          className="flex-grow bg-white border border-neutral-200 text-xs font-semibold rounded-lg px-3 py-1.5 focus:outline-none"
+                                          className="flex-grow bg-white border border-neutral-200 text-xs font-medium rounded-lg px-3 py-2 focus:outline-none focus:border-[#70b438]"
                                         />
                                         <button
                                           onClick={() => handleAddComment(meeting.date)}
-                                          className="bg-[#70b438] text-white text-xs font-bold px-4 py-1.5 rounded-lg shrink-0"
+                                          className="bg-[#70b438] hover:bg-[#5d9a2c] text-white text-xs font-bold px-4 py-2 rounded-lg shrink-0 transition"
                                         >
                                           등록
                                         </button>
@@ -2431,13 +2776,14 @@
                                 </div>
                               )}
                               
-                              <div className="mt-3 pt-2.5 border-t border-neutral-100 flex justify-start">
+                              <div className="pt-2 border-t border-neutral-100 flex justify-between items-center text-xs">
                                 <button 
                                   onClick={() => setActiveCommentDate(isCommentOpen ? null : meeting.date)}
-                                  className="text-[#5d9a2c] bg-emerald-50 px-2.5 py-1 rounded-lg border border-[#c5e1a5]/50 flex items-center gap-1 text-xs font-semibold"
+                                  className="text-[#2d5a27] bg-[#e8f5e9] hover:bg-[#c5e1a5]/50 px-3 py-1.5 rounded-lg border border-[#c5e1a5]/60 flex items-center gap-1 font-bold transition"
                                 >
-                                  💬 {isCommentOpen ? '순위표로 돌아가기' : `댓글 ${hasComments.length}개 보기`}
+                                  💬 {isCommentOpen ? '순위 요약 보기' : `댓글 ${hasComments.length}개 확인`}
                                 </button>
+                                <span className="text-neutral-400 text-[11px] font-medium">총 {meeting.players.length}명 참여</span>
                               </div>
                             </div>
                           </div>
@@ -2445,35 +2791,38 @@
                       })}
 
                       {getRecentDailyMeetings().length === 0 && (
-                        <div className="bg-white border border-neutral-200 p-12 text-center text-neutral-400 rounded-2xl text-sm font-bold">
-                          ⚠️ 기록이 존재하지 않습니다. 먼저 첫 경기를 기록해 보십시오.
+                        <div className="col-span-full bg-white border border-neutral-200/80 p-16 text-center text-neutral-400 rounded-2xl text-sm font-bold">
+                          ⚠️ 등록된 모임 기록이 없습니다. 먼저 첫 경기를 기록해 보세요!
                         </div>
                       )}
                     </div>
                   </div>
                 )}
 
-                {/* 7. DRAWER VIEW: SECURITY (비밀번호 변경 제어) */}
+                {/* 7. SECURITY VIEW (비밀번호 변경) */}
                 {activeTab === 'security' && (
-                  <div className="max-w-md mx-auto bg-white border border-neutral-200 rounded-2xl p-5 sm:p-6 shadow-sm animate-fade-in">
-                    <h3 className="text-base sm:text-lg font-bold text-neutral-900 mb-2 flex items-center gap-2">
-                      🔑 내 개인 비밀번호 변경
-                    </h3>
-                    <p className="text-neutral-500 text-[11px] mb-4 leading-relaxed">
-                      동아리 서비스 보안 강화를 위해 개인 연동 프로필 계정의 자격 비밀번호를 신속하게 갱신할 수 있습니다.
-                    </p>
+                  <div className="max-w-xl mx-auto bg-white border border-neutral-200/70 rounded-2xl p-6 md:p-8 shadow-xs animate-fade-in space-y-5">
+                    <div>
+                      <h3 className="text-lg md:text-xl font-black text-neutral-900 flex items-center gap-2">
+                        <span>🔑</span>
+                        <span>내 개인 비밀번호 변경</span>
+                      </h3>
+                      <p className="text-neutral-500 text-xs mt-1 leading-relaxed">
+                        개인 연동 프로필 계정의 자격 비밀번호를 안전하게 변경할 수 있습니다.
+                      </p>
+                    </div>
 
                     {currentUserId ? (
                       <form onSubmit={handleUpdateMyPassword} className="space-y-4">
-                        <div className="bg-neutral-50 border border-neutral-200 p-3 rounded-xl flex items-center justify-between text-xs">
+                        <div className="bg-neutral-50 border border-neutral-200 p-3.5 rounded-xl flex items-center justify-between text-xs">
                           <span className="font-bold text-neutral-600">대상 연동 프로필</span>
-                          <span className="font-extrabold text-emerald-800">
+                          <span className="font-extrabold text-[#2d5a27]">
                             👤 {players.find(p => p.id === currentUserId)?.name} ({ROLES[players.find(p => p.id === currentUserId)?.role]?.label || '게스트'})
                           </span>
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-bold text-neutral-400 mb-1.5 uppercase">현재 비밀번호</label>
+                          <label className="block text-xs font-bold text-neutral-500 mb-1.5">현재 비밀번호</label>
                           <input
                             type="password"
                             required
@@ -2485,7 +2834,7 @@
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-bold text-neutral-400 mb-1.5 uppercase">새 비밀번호</label>
+                          <label className="block text-xs font-bold text-neutral-500 mb-1.5">새 비밀번호</label>
                           <input
                             type="password"
                             required
@@ -2497,7 +2846,7 @@
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-bold text-neutral-400 mb-1.5 uppercase">새 비밀번호 확인</label>
+                          <label className="block text-xs font-bold text-neutral-500 mb-1.5">새 비밀번호 확인</label>
                           <input
                             type="password"
                             required
@@ -2509,20 +2858,20 @@
                         </div>
 
                         {pwChangeForm.errorMsg && (
-                          <p className="text-rose-500 text-[10px] font-bold mt-1">{pwChangeForm.errorMsg}</p>
+                          <p className="text-rose-500 text-xs font-bold mt-1">{pwChangeForm.errorMsg}</p>
                         )}
 
                         <button
                           type="submit"
-                          className="w-full bg-[#70b438] hover:bg-[#5d9a2c] text-white font-bold text-xs py-3.5 rounded-xl transition shadow-md"
+                          className="w-full bg-[#70b438] hover:bg-[#5d9a2c] text-white font-extrabold text-xs py-3.5 rounded-xl transition shadow-xs"
                         >
                           자격 비밀번호 저장 및 확정
                         </button>
                       </form>
                     ) : (
-                      <div className="bg-amber-50 border border-amber-200 p-5 rounded-2xl text-center">
-                        <span className="text-2xl">🔒</span>
-                        <p className="text-xs text-amber-800 font-bold leading-normal mt-2.5">
+                      <div className="bg-amber-50 border border-amber-200 p-6 rounded-2xl text-center space-y-2">
+                        <span className="text-3xl block">🔒</span>
+                        <p className="text-xs text-amber-800 font-bold leading-relaxed">
                           개인 비밀번호를 변경하시려면 먼저 우측 상단의 [👤 내 프로필 연동] 버튼을 통해 회원 본인 인증을 진행해 주셔야 합니다.
                         </p>
                       </div>
@@ -2532,8 +2881,8 @@
 
               </main>
 
-              {/* Bottom Mobile Floating Navigation Bar */}
-              <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-neutral-200/85 shadow-[0_-2px_10px_rgba(0,0,0,0.04)] flex justify-around items-center py-2">
+              {/* Bottom Mobile Floating Navigation Bar (Mobile Only - Hidden on Desktop md:hidden) */}
+              <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-neutral-200/85 shadow-[0_-2px_10px_rgba(0,0,0,0.04)] flex justify-around items-center py-2">
                 <button 
                   onClick={handleRecordTabSelect} 
                   className={`flex flex-col items-center gap-1 text-[10px] font-bold py-1 px-3 transition-colors ${activeTab === 'record' ? 'text-[#5d9a2c]' : 'text-neutral-400'}`}
@@ -2560,8 +2909,8 @@
               </nav>
 
               {/* Footer */}
-              <footer className="text-center text-[8px] text-neutral-400 font-semibold py-4 mt-auto mb-12">
-                <p>🥑 아보카도 보드게임 동아리. 모든 순위 기준은 회칙을 준수합니다. 🥑</p>
+              <footer className="text-center text-[11px] text-neutral-400 font-semibold py-6 mt-auto mb-16 md:mb-4">
+                <p>🥑 아보카도 보드게임 동아리 · 사내 모임 및 랭킹 관리 시스템 🥑</p>
               </footer>
             </div>
           );
