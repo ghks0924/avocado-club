@@ -1,12 +1,26 @@
 {
   "name": "abocado-app",
-  "version": "1.0.0",
-  "description": "보드게임 동아리 랭킹 및 모임 관리 웹서비스",
+  "version": "2.0.0",
+  "description": "아보카도 보드게임 동아리 PC 웹 대시보드 및 랭킹 관리 서비스",
   "type": "module",
   "scripts": {
-    "start": "npx serve ."
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
   },
-  "keywords": ["boardgame", "ranking", "abocado"],
+  "dependencies": {
+    "lucide-react": "^0.460.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "vite": "^5.4.11"
+  },
+  "keywords": ["boardgame", "ranking", "abocado", "react", "vite"],
   "author": "",
   "license": "ISC"
 }

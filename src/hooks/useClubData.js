@@ -1,0 +1,864 @@
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { API_URL } from '../config';
+import { DEFAULT_GAMES } from '../constants/defaultGames';
+import { STORAGE_KEYS } from '../constants/storageKeys';
+import { formatDate, cleanRemoteTimestamp } from '../utils/dateUtils';
+import { getLeaderboard, getRecentDailyMeetings } from '../utils/statsUtils';
+
+function safeParseStorage(key, fallback) {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function useClubData() {
+  const [players, setPlayers] = useState(() => {
+    const parsed = safeParseStorage(STORAGE_KEYS.PLAYERS, []);
+    return parsed.map((p) => {
+      if (!p.role) {
+        return { ...p, role: p.isGuest ? 'GUEST' : 'REGULAR' };
+      }
+      return p;
+    });
+  });
+
+  const [games, setGames] = useState(() => {
+    const saved = safeParseStorage(STORAGE_KEYS.GAMES, null);
+    if (saved) {
+      return saved.map((g) => ({
+        ...g,
+        genre: g.genre || '전략',
+        playersRange: g.playersRange || '미지정',
+        bestPlayers: g.bestPlayers || '미지정',
+        owner: g.owner || '동아리',
+        note: g.note || '',
+      }));
+    }
+    return DEFAULT_GAMES;
+  });
+
+  const [sessions, setSessions] = useState(() => {
+    const saved = safeParseStorage(STORAGE_KEYS.SESSIONS, []);
+    return saved.map((s) => ({ ...s, date: formatDate(s.date) }));
+  });
+
+  const [comments, setComments] = useState(() => {
+    const saved = safeParseStorage(STORAGE_KEYS.COMMENTS, {});
+    const normalized = {};
+    Object.entries(saved).forEach(([key, val]) => {
+      normalized[formatDate(key)] = val;
+    });
+    return normalized;
+  });
+
+  const [authLevel, setAuthLevel] = useState(
+    () => localStorage.getItem(STORAGE_KEYS.AUTH_LEVEL) || 'GUEST'
+  );
+  const [currentUserId, setCurrentUserId] = useState(
+    () => localStorage.getItem(STORAGE_KEYS.CURRENT_USER_ID) || ''
+  );
+
+  // Navigation & UI state
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [gameSubTab, setGameSubTab] = useState('list');
+  const [isLoading, setIsLoading] = useState(false);
+  const [toastMessage, setToastMessage] = useState(null);
+  const toastTimerRef = useRef(null);
+
+  // Modals state
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: null,
+  });
+
+  const [profileModal, setProfileModal] = useState({
+    isOpen: false,
+    selectedPlayerId: '',
+    passwordInput: '',
+    errorMsg: '',
+  });
+
+  const [funAlertModal, setFunAlertModal] = useState({
+    isOpen: false,
+    message: '',
+  });
+
+  const [editRoleModal, setEditRoleModal] = useState({
+    isOpen: false,
+    player: null,
+    selectedRole: 'REGULAR',
+  });
+
+  const [isGenreInfoModalOpen, setIsGenreInfoModalOpen] = useState(false);
+
+  const [editGameModal, setEditGameModal] = useState({
+    isOpen: false,
+    game: null,
+    name: '',
+    genre: '전략',
+    desc: '',
+    playersRange: '',
+    bestPlayers: '',
+    owner: '',
+    note: '',
+  });
+
+  // View-specific state
+  const [memberFilter, setMemberFilter] = useState('ALL');
+  const [activeCommentDate, setActiveCommentDate] = useState(null);
+  const [commentTextInput, setCommentTextInput] = useState('');
+
+  // Form state: Players
+  const [newPlayerName, setNewPlayerName] = useState('');
+  const [newPlayerRole, setNewPlayerRole] = useState('REGULAR');
+
+  // Form state: Games
+  const [newGameName, setNewGameName] = useState('');
+  const [newGameGenre, setNewGameGenre] = useState('전략');
+  const [newGameDesc, setNewGameDesc] = useState('');
+  const [newGamePlayersRange, setNewGamePlayersRange] = useState('');
+  const [newGameBestPlayers, setNewGameBestPlayers] = useState('');
+  const [newGameOwner, setNewGameOwner] = useState('');
+  const [newGameNote, setNewGameNote] = useState('');
+
+  // Form state: Security
+  const [pwChangeForm, setPwChangeForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+    errorMsg: '',
+  });
+
+  // Form state: Score Recording
+  const [sessionDate, setSessionDate] = useState(
+    () => new Date().toISOString().split('T')[0]
+  );
+  const [selectedGameId, setSelectedGameId] = useState(() =>
+    DEFAULT_GAMES.length > 0 ? DEFAULT_GAMES[0].id : ''
+  );
+  const [selectedPlayers, setSelectedPlayers] = useState([]);
+  const [playCount, setPlayCount] = useState(1);
+  const [activeRound, setActiveRound] = useState(0);
+  const [roundScores, setRoundScores] = useState({});
+
+  const showToast = useCallback((msg) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+    }, 3000);
+  }, []);
+
+  const sendRemoteUpdate = useCallback(
+    (action, payload) => {
+      if (!API_URL) return;
+      fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ action, ...payload }),
+      }).catch(() => {
+        showToast('⚠️ 서버 동기화 처리 지연');
+      });
+    },
+    [showToast]
+  );
+
+  // Initial remote sync
+  useEffect(() => {
+    if (!API_URL) return;
+    setIsLoading(true);
+    fetch(API_URL)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.players) setPlayers(data.players);
+        if (data.games) setGames(data.games);
+        if (data.sessions) {
+          setSessions(
+            data.sessions.map((s) => ({
+              ...s,
+              date: formatDate(s.date),
+            }))
+          );
+        }
+        if (data.comments) {
+          const grouped = {};
+          data.comments.forEach((c) => {
+            const cleanDate = formatDate(c.date);
+            const cleanTimestamp = cleanRemoteTimestamp(c.timestamp);
+            if (!grouped[cleanDate]) {
+              grouped[cleanDate] = [];
+            }
+            grouped[cleanDate].push({
+              ...c,
+              date: cleanDate,
+              timestamp: cleanTimestamp,
+            });
+          });
+          setComments(grouped);
+        }
+        setIsLoading(false);
+        showToast('🚀 구글 스프레드시트 데이터 동기화 완료!');
+      })
+      .catch(() => {
+        setIsLoading(false);
+        showToast('⚠️ 원격 서버 데이터 동기화 실패');
+      });
+  }, [showToast]);
+
+  // LocalStorage sync effects
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.PLAYERS, JSON.stringify(players));
+  }, [players]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(games));
+  }, [games]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
+  }, [sessions]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.COMMENTS, JSON.stringify(comments));
+  }, [comments]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.AUTH_LEVEL, authLevel);
+  }, [authLevel]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.CURRENT_USER_ID, currentUserId);
+  }, [currentUserId]);
+
+  useEffect(() => {
+    if (games.length > 0 && !games.some((g) => g.id === selectedGameId)) {
+      setSelectedGameId(games[0].id);
+    }
+  }, [games, selectedGameId]);
+
+  // Ensure activeRound never exceeds playCount - 1
+  useEffect(() => {
+    if (activeRound >= playCount) {
+      setActiveRound(Math.max(0, playCount - 1));
+    }
+  }, [playCount, activeRound]);
+
+  const triggerConfirm = (title, message, onConfirmAction) => {
+    setConfirmModal({
+      isOpen: true,
+      title,
+      message,
+      onConfirm: () => {
+        onConfirmAction();
+        setConfirmModal({ isOpen: false, title: '', message: '', onConfirm: null });
+      },
+    });
+  };
+
+  // Auth / Profile Handlers
+  const handleAuthToggle = () => {
+    setProfileModal({
+      isOpen: true,
+      selectedPlayerId: currentUserId,
+      passwordInput: '',
+      errorMsg: '',
+    });
+  };
+
+  const handleSaveProfile = (e) => {
+    e.preventDefault();
+    const targetPlayer = players.find((p) => p.id === profileModal.selectedPlayerId);
+    if (!targetPlayer) return;
+
+    const playerPassword = targetPlayer.password || '1234';
+    if (profileModal.passwordInput !== playerPassword) {
+      setProfileModal((prev) => ({
+        ...prev,
+        errorMsg: '❌ 비밀번호가 일치하지 않습니다.',
+      }));
+      return;
+    }
+
+    setCurrentUserId(profileModal.selectedPlayerId);
+
+    if (targetPlayer.role === 'PRESIDENT' || targetPlayer.role === 'TREASURER') {
+      setAuthLevel('ADMIN');
+    } else if (targetPlayer.role === 'REGULAR' || targetPlayer.role === 'ASSOCIATE') {
+      setAuthLevel('REGULAR');
+    } else {
+      setAuthLevel('GUEST');
+    }
+
+    setProfileModal({
+      isOpen: false,
+      selectedPlayerId: '',
+      passwordInput: '',
+      errorMsg: '',
+    });
+    showToast(`👤 '${targetPlayer.name}' 님으로 기기 연동 완료!`);
+  };
+
+  const handleLogoutProfile = () => {
+    setCurrentUserId('');
+    setAuthLevel('GUEST');
+    setProfileModal({
+      isOpen: false,
+      selectedPlayerId: '',
+      passwordInput: '',
+      errorMsg: '',
+    });
+    showToast('🔒 프로필 연동이 안전하게 해제되었습니다.');
+  };
+
+  const handleUpdateMyPassword = (e) => {
+    e.preventDefault();
+    const targetPlayer = players.find((p) => p.id === currentUserId);
+    if (!targetPlayer) return;
+
+    const currentRealPassword = targetPlayer.password || '1234';
+    if (pwChangeForm.currentPassword !== currentRealPassword) {
+      setPwChangeForm((prev) => ({
+        ...prev,
+        errorMsg: '❌ 현재 비밀번호가 올바르지 않습니다.',
+      }));
+      return;
+    }
+
+    if (pwChangeForm.newPassword !== pwChangeForm.confirmPassword) {
+      setPwChangeForm((prev) => ({
+        ...prev,
+        errorMsg: '❌ 새 비밀번호와 확인 입력이 일치하지 않습니다.',
+      }));
+      return;
+    }
+
+    if (!pwChangeForm.newPassword.trim()) {
+      setPwChangeForm((prev) => ({
+        ...prev,
+        errorMsg: '❌ 공백 비밀번호는 지정할 수 없습니다.',
+      }));
+      return;
+    }
+
+    setPlayers(
+      players.map((p) =>
+        p.id === currentUserId ? { ...p, password: pwChangeForm.newPassword } : p
+      )
+    );
+
+    sendRemoteUpdate('UPDATE_MEMBER_PASSWORD', {
+      playerId: currentUserId,
+      newPassword: pwChangeForm.newPassword,
+    });
+
+    setPwChangeForm({
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+      errorMsg: '',
+    });
+    showToast('🔑 개인 비밀번호 변경 및 서버 저장이 완료되었습니다.');
+    setActiveTab('dashboard');
+  };
+
+  // Player Handlers
+  const handleAddPlayer = (e) => {
+    e.preventDefault();
+    if (authLevel !== 'ADMIN') {
+      showToast('⚠️ 회원 관리는 운영진 권한이 필요합니다.');
+      return;
+    }
+    if (!newPlayerName.trim()) return;
+
+    if (
+      newPlayerRole === 'PRESIDENT' &&
+      players.some((p) => p.role === 'PRESIDENT')
+    ) {
+      showToast('⚠️ 회장은 동아리에 1명만 등록될 수 있습니다.');
+      return;
+    }
+    if (
+      newPlayerRole === 'TREASURER' &&
+      players.some((p) => p.role === 'TREASURER')
+    ) {
+      showToast('⚠️ 총무는 동아리에 1명만 등록될 수 있습니다.');
+      return;
+    }
+
+    const newPlayer = {
+      id: `p_${Date.now()}`,
+      name: newPlayerName.trim(),
+      joinDate: new Date().toISOString().split('T')[0],
+      role: newPlayerRole,
+      password: '1234',
+    };
+
+    setPlayers([...players, newPlayer]);
+    setNewPlayerName('');
+    setNewPlayerRole('REGULAR');
+    showToast(`👥 등록 완료: ${newPlayer.name}`);
+
+    sendRemoteUpdate('ADD_PLAYER', { player: newPlayer });
+  };
+
+  const handleOpenEditRoleModal = (player) => {
+    setEditRoleModal({
+      isOpen: true,
+      player,
+      selectedRole: player.role || 'REGULAR',
+    });
+  };
+
+  const handleSaveRole = () => {
+    if (authLevel !== 'ADMIN' || !editRoleModal.player) return;
+    const targetId = editRoleModal.player.id;
+    const nextRole = editRoleModal.selectedRole;
+
+    if (
+      nextRole === 'PRESIDENT' &&
+      players.some((p) => p.role === 'PRESIDENT' && p.id !== targetId)
+    ) {
+      showToast('⚠️ 회장은 동아리에 1명만 등록될 수 있습니다.');
+      return;
+    }
+    if (
+      nextRole === 'TREASURER' &&
+      players.some((p) => p.role === 'TREASURER' && p.id !== targetId)
+    ) {
+      showToast('⚠️ 총무는 동아리에 1명만 등록될 수 있습니다.');
+      return;
+    }
+
+    setPlayers(
+      players.map((p) => (p.id === targetId ? { ...p, role: nextRole } : p))
+    );
+
+    if (currentUserId === targetId) {
+      if (nextRole === 'PRESIDENT' || nextRole === 'TREASURER') {
+        setAuthLevel('ADMIN');
+      } else if (nextRole === 'REGULAR' || nextRole === 'ASSOCIATE') {
+        setAuthLevel('REGULAR');
+      } else {
+        setAuthLevel('GUEST');
+      }
+    }
+
+    sendRemoteUpdate('UPDATE_PLAYER_ROLE', {
+      playerId: targetId,
+      role: nextRole,
+    });
+
+    setEditRoleModal({ isOpen: false, player: null, selectedRole: 'REGULAR' });
+    showToast(`✏️ ${editRoleModal.player.name} 님의 등급이 변경되었습니다.`);
+  };
+
+  const handleDeletePlayer = (player) => {
+    triggerConfirm(
+      '멤버 삭제',
+      `정말로 ${player.name} 부원을 가입 명단에서 영구 제거하시겠습니까?`,
+      () => {
+        setPlayers(players.filter((item) => item.id !== player.id));
+        sendRemoteUpdate('DELETE_PLAYER', { playerId: player.id });
+        showToast('👋 해당 부원이 제외되었습니다.');
+      }
+    );
+  };
+
+  // Game Handlers
+  const handleAddGame = (e) => {
+    e.preventDefault();
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 정회원 이상 등급으로 로그인해 주세요.');
+      return;
+    }
+    if (!newGameName.trim()) return;
+
+    const newGame = {
+      id: `g_${Date.now()}`,
+      name: newGameName.trim(),
+      genre: newGameGenre || '전략',
+      desc: newGameDesc.trim() || '등록된 설명이 없습니다.',
+      playersRange: newGamePlayersRange.trim() || '미지정',
+      bestPlayers: newGameBestPlayers.trim() || '미지정',
+      owner: newGameOwner.trim() || '동아리',
+      note: newGameNote.trim() || '',
+    };
+
+    setGames([...games, newGame]);
+    setNewGameName('');
+    setNewGameGenre('전략');
+    setNewGameDesc('');
+    setNewGamePlayersRange('');
+    setNewGameBestPlayers('');
+    setNewGameOwner('');
+    setNewGameNote('');
+
+    setGameSubTab('list');
+    showToast(`🧩 등록 완료: ${newGame.name}`);
+
+    sendRemoteUpdate('ADD_GAME', { game: newGame });
+  };
+
+  const handleOpenEditGameModal = (game) => {
+    setEditGameModal({
+      isOpen: true,
+      game,
+      name: game.name,
+      genre: game.genre || '전략',
+      desc: game.desc || '',
+      playersRange: game.playersRange || '',
+      bestPlayers: game.bestPlayers || '',
+      owner: game.owner || '',
+      note: game.note || '',
+    });
+  };
+
+  const handleSaveEditGame = (e) => {
+    e.preventDefault();
+    if (!editGameModal.name.trim()) return;
+    const updatedGame = {
+      ...editGameModal.game,
+      name: editGameModal.name.trim(),
+      genre: editGameModal.genre,
+      desc: editGameModal.desc.trim(),
+      playersRange: editGameModal.playersRange.trim(),
+      bestPlayers: editGameModal.bestPlayers.trim(),
+      owner: editGameModal.owner.trim(),
+      note: editGameModal.note.trim(),
+    };
+    setGames(games.map((g) => (g.id === updatedGame.id ? updatedGame : g)));
+    sendRemoteUpdate('UPDATE_GAME', { game: updatedGame });
+    setEditGameModal({
+      isOpen: false,
+      game: null,
+      name: '',
+      genre: '전략',
+      desc: '',
+      playersRange: '',
+      bestPlayers: '',
+      owner: '',
+      note: '',
+    });
+    showToast(`✏️ 수정 완료: ${updatedGame.name}`);
+  };
+
+  const handleDeleteGame = (game) => {
+    triggerConfirm(
+      '보드게임 삭제',
+      `정말로 '${game.name}' 게임을 목록에서 제외하시겠습니까?`,
+      () => {
+        setGames(games.filter((item) => item.id !== game.id));
+        sendRemoteUpdate('DELETE_GAME', { gameId: game.id });
+        showToast('🗑️ 보드게임이 제외되었습니다.');
+      }
+    );
+  };
+
+  // Record / Session Handlers
+  const handleRecordTabSelect = () => {
+    if (authLevel === 'GUEST') {
+      setFunAlertModal({
+        isOpen: true,
+        message:
+          '죄송하지만 준회원 이하 회원은 점수입력을 하실 수 없습니다.\n\n🙏 🙏 🙏\n\n정회원 이상이시라면 모드를 전환해서 사용해주세요.',
+      });
+    } else {
+      setActiveTab('record');
+    }
+  };
+
+  const handlePlayerCheckbox = (playerId) => {
+    if (selectedPlayers.includes(playerId)) {
+      setSelectedPlayers(selectedPlayers.filter((id) => id !== playerId));
+      const updatedRoundScores = { ...roundScores };
+      Object.keys(updatedRoundScores).forEach((rIdx) => {
+        if (updatedRoundScores[rIdx]) {
+          delete updatedRoundScores[rIdx][playerId];
+        }
+      });
+      setRoundScores(updatedRoundScores);
+    } else {
+      setSelectedPlayers([...selectedPlayers, playerId]);
+    }
+  };
+
+  const handleRoundScoreChange = (roundIdx, playerId, val) => {
+    setRoundScores((prev) => ({
+      ...prev,
+      [roundIdx]: {
+        ...(prev[roundIdx] || {}),
+        [playerId]: parseFloat(val) || 0,
+      },
+    }));
+  };
+
+  const handleSaveSession = () => {
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 정회원 혹은 운영진으로 로그인하세요.');
+      return;
+    }
+    if (selectedPlayers.length < 2) {
+      showToast('⚠️ 점수를 입력하려면 최소 2명 이상의 플레이어가 필요합니다.');
+      return;
+    }
+
+    const selectedGame = games.find((g) => g.id === selectedGameId);
+    if (!selectedGame) return;
+
+    const playerResultList = selectedPlayers.map((pId) => {
+      let totalScore = 0;
+      for (let r = 0; r < playCount; r++) {
+        totalScore += roundScores[r]?.[pId] || 0;
+      }
+      return {
+        playerId: pId,
+        score: totalScore,
+      };
+    });
+
+    playerResultList.sort((a, b) => b.score - a.score);
+
+    let currentRank = 1;
+    const finalPlayersResult = playerResultList.map((p, idx) => {
+      if (idx > 0 && p.score !== playerResultList[idx - 1].score) {
+        currentRank = idx + 1;
+      }
+      return {
+        playerId: p.playerId,
+        score: p.score,
+        rank: currentRank,
+        points: p.score,
+      };
+    });
+
+    const newSession = {
+      id: `s_${Date.now()}`,
+      date: sessionDate,
+      gameId: selectedGameId,
+      players: finalPlayersResult,
+    };
+
+    setSessions([newSession, ...sessions]);
+    setSelectedPlayers([]);
+    setRoundScores({});
+    setPlayCount(1);
+    setActiveRound(0);
+    setActiveTab('dashboard');
+    showToast('💾 경기 전적이 정상 등록되었습니다.');
+
+    sendRemoteUpdate('ADD_SESSION', { session: newSession });
+  };
+
+  const handleDeleteDailySessions = (date) => {
+    if (authLevel !== 'ADMIN') {
+      showToast('⚠️ 경기 전적 삭제 권한은 운영진에게만 존재합니다.');
+      return;
+    }
+    triggerConfirm(
+      '하루 모임 전적 일괄 삭제',
+      `정말로 ${date} 모임의 모든 전적을 삭제하시겠습니까?`,
+      () => {
+        setSessions(
+          sessions.filter((s) => formatDate(s.date) !== formatDate(date))
+        );
+        showToast('🗑️ 모임 전적이 모두 삭제되었습니다.');
+        sendRemoteUpdate('DELETE_DAILY_SESSIONS', { date });
+      }
+    );
+  };
+
+  // Comment Handlers
+  const handleAddComment = (date) => {
+    const cleanDate = formatDate(date);
+    if (!currentUserId) {
+      showToast('⚠️ 댓글 작성 전에 먼저 상단에서 본인 프로필 연동을 완료해주세요.');
+      return;
+    }
+    if (!commentTextInput.trim()) return;
+
+    const newComment = {
+      id: `c_${Date.now()}`,
+      playerId: currentUserId,
+      text: commentTextInput.trim(),
+      timestamp: new Date().toLocaleTimeString('ko-KR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+
+    setComments((prev) => ({
+      ...prev,
+      [cleanDate]: [...(prev[cleanDate] || []), newComment],
+    }));
+
+    setCommentTextInput('');
+    showToast('💬 한 줄 댓글이 등록되었습니다.');
+    sendRemoteUpdate('ADD_COMMENT', { date: cleanDate, comment: newComment });
+  };
+
+  const handleDeleteComment = (date, commentId) => {
+    const cleanDate = formatDate(date);
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 준회원 이하는 댓글을 삭제할 수 없습니다.');
+      return;
+    }
+    triggerConfirm('댓글 삭제', '정말로 이 댓글을 삭제하시겠습니까?', () => {
+      setComments((prev) => {
+        const list = prev[cleanDate] || [];
+        return {
+          ...prev,
+          [cleanDate]: list.filter((c) => c.id !== commentId),
+        };
+      });
+      showToast('🗑️ 댓글이 삭제되었습니다.');
+      sendRemoteUpdate('DELETE_COMMENT', { date: cleanDate, commentId });
+    });
+  };
+
+  // Derived data
+  const leaderboardData = useMemo(
+    () => getLeaderboard(players, sessions),
+    [players, sessions]
+  );
+
+  const recentDailyMeetings = useMemo(
+    () => getRecentDailyMeetings(sessions, games),
+    [sessions, games]
+  );
+
+  const guestCount = players.filter((p) => p.role === 'GUEST').length;
+  const regularCount = players.filter((p) => p.role === 'REGULAR').length;
+  const associateCount = players.filter((p) => p.role === 'ASSOCIATE').length;
+  const presidentCount = players.filter((p) => p.role === 'PRESIDENT').length;
+  const treasurerCount = players.filter((p) => p.role === 'TREASURER').length;
+  const staffCount = presidentCount + treasurerCount;
+  const fullMemberCount = regularCount + associateCount + staffCount;
+  const associateAndGuestCount = associateCount + guestCount;
+  const uniqueDatesCount = new Set(sessions.map((s) => formatDate(s.date))).size;
+
+  const filteredPlayers = players.filter((p) => {
+    if (memberFilter === 'ALL') return true;
+    if (memberFilter === 'REGULAR') {
+      return (
+        p.role === 'REGULAR' || p.role === 'PRESIDENT' || p.role === 'TREASURER'
+      );
+    }
+    if (memberFilter === 'ASSOCIATE') return p.role === 'ASSOCIATE';
+    if (memberFilter === 'GUEST') return p.role === 'GUEST';
+    return true;
+  });
+
+  const currentUser = players.find((p) => p.id === currentUserId) || null;
+
+  return {
+    // Core Data
+    players,
+    games,
+    sessions,
+    comments,
+    authLevel,
+    currentUserId,
+    currentUser,
+    isRemoteConnected: Boolean(API_URL),
+
+    // Derived Stats
+    leaderboardData,
+    recentDailyMeetings,
+    filteredPlayers,
+    fullMemberCount,
+    associateAndGuestCount,
+    uniqueDatesCount,
+
+    // UI & Nav
+    activeTab,
+    setActiveTab,
+    gameSubTab,
+    setGameSubTab,
+    isLoading,
+    toastMessage,
+    showToast,
+
+    // Modals
+    confirmModal,
+    setConfirmModal,
+    profileModal,
+    setProfileModal,
+    funAlertModal,
+    setFunAlertModal,
+    editRoleModal,
+    setEditRoleModal,
+    isGenreInfoModalOpen,
+    setIsGenreInfoModalOpen,
+    editGameModal,
+    setEditGameModal,
+
+    // View states & forms
+    memberFilter,
+    setMemberFilter,
+    activeCommentDate,
+    setActiveCommentDate,
+    commentTextInput,
+    setCommentTextInput,
+    newPlayerName,
+    setNewPlayerName,
+    newPlayerRole,
+    setNewPlayerRole,
+    newGameName,
+    setNewGameName,
+    newGameGenre,
+    setNewGameGenre,
+    newGameDesc,
+    setNewGameDesc,
+    newGamePlayersRange,
+    setNewGamePlayersRange,
+    newGameBestPlayers,
+    setNewGameBestPlayers,
+    newGameOwner,
+    setNewGameOwner,
+    newGameNote,
+    setNewGameNote,
+    pwChangeForm,
+    setPwChangeForm,
+    sessionDate,
+    setSessionDate,
+    selectedGameId,
+    setSelectedGameId,
+    selectedPlayers,
+    playCount,
+    setPlayCount,
+    activeRound,
+    setActiveRound,
+    roundScores,
+
+    // Handlers
+    handleAuthToggle,
+    handleSaveProfile,
+    handleLogoutProfile,
+    handleUpdateMyPassword,
+    handleAddPlayer,
+    handleOpenEditRoleModal,
+    handleSaveRole,
+    handleDeletePlayer,
+    handleAddGame,
+    handleOpenEditGameModal,
+    handleSaveEditGame,
+    handleDeleteGame,
+    handleRecordTabSelect,
+    handlePlayerCheckbox,
+    handleRoundScoreChange,
+    handleSaveSession,
+    handleDeleteDailySessions,
+    handleAddComment,
+    handleDeleteComment,
+  };
+}

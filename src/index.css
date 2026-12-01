@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+    background-color: #FAF3DF;
+    color: #252A1F;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  .bg-poster-dots {
+    background-color: #FAF3DF;
+    background-image: radial-gradient(rgba(84, 109, 49, 0.08) 1.2px, transparent 1.2px);
+    background-size: 20px 20px;
+  }
+}
+
+/* Subtle custom scrollbars for PC */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F6EED6;
+}
+::-webkit-scrollbar-thumb {
+  background: #C4D097;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9DB166;
+}
