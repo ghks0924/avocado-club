@@ -1,0 +1,109 @@
+import React from 'react';
+import { Menu, PenSquare, UserCheck, UserCircle } from 'lucide-react';
+import { ROLES } from '../../constants/roles';
+
+const TAB_TITLES = {
+  dashboard: {
+    title: '동아리 대시보드',
+    subtitle: '최근 모임 순위와 아보카도 랭킹 현황을 한눈에 확인하세요.',
+  },
+  record: {
+    title: '경기 점수 입력',
+    subtitle: '플레이한 게임과 참가 멤버별 회차 점수를 기록하고 합산합니다.',
+  },
+  hof: {
+    title: '명예의 전당',
+    subtitle: '전체 모임 결과를 반영한 아보카도 공식 누적 랭킹입니다.',
+  },
+  players: {
+    title: '회원 관리',
+    subtitle: '동아리 부원 명단과 등급별 활동 통계를 관리합니다.',
+  },
+  games: {
+    title: '보드게임 라이브러리',
+    subtitle: '동아리에 등록된 보드게임과 추천 인원 정보를 확인하세요.',
+  },
+  history: {
+    title: '모임 히스토리',
+    subtitle: '날짜별 경기 결과와 회원들의 후기 댓글을 모아봅니다.',
+  },
+  security: {
+    title: '개인 비밀번호 변경',
+    subtitle: '연동된 본인 계정의 로그인 비밀번호를 안전하게 변경합니다.',
+  },
+};
+
+export function TopHeader({
+  activeTab,
+  onOpenMobileMenu,
+  onSelectRecord,
+  currentUser,
+  authLevel,
+  onAuthToggle,
+}) {
+  const meta = TAB_TITLES[activeTab] || TAB_TITLES.dashboard;
+
+  return (
+    <header className="sticky top-0 z-20 bg-avocado-ivory/95 backdrop-blur-md border-b-2 border-avocado-sage px-5 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          className="lg:hidden p-2 rounded-xl border border-avocado-sage text-avocado-olive hover:bg-avocado-sage-soft"
+          aria-label="메뉴 열기"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-display text-xl lg:text-2xl text-avocado-ink truncate">
+              {meta.title}
+            </h1>
+            <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-avocado-mustard-soft text-[#7C590A] border border-avocado-mustard/60">
+              Since 2025
+            </span>
+          </div>
+          <p className="hidden md:block text-xs text-avocado-muted font-medium truncate">
+            {meta.subtitle}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2.5 shrink-0">
+        {activeTab !== 'record' && (
+          <button
+            type="button"
+            onClick={onSelectRecord}
+            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-avocado-olive hover:bg-avocado-olive-dark text-avocado-ivory text-xs font-bold shadow-poster transition-colors"
+          >
+            <PenSquare className="w-4 h-4 text-avocado-mustard" />
+            <span>점수 입력하기</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onAuthToggle}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 text-xs font-bold transition-all ${
+            authLevel === 'ADMIN'
+              ? 'bg-avocado-mustard-soft border-avocado-mustard text-[#7C590A]'
+              : authLevel === 'REGULAR'
+              ? 'bg-avocado-sage-soft border-avocado-lime text-avocado-olive-dark'
+              : 'bg-avocado-cream border-avocado-sage text-avocado-ink hover:border-avocado-olive'
+          }`}
+        >
+          {currentUser ? (
+            <UserCheck className="w-4 h-4 shrink-0" />
+          ) : (
+            <UserCircle className="w-4 h-4 shrink-0" />
+          )}
+          <span>
+            {currentUser
+              ? `${currentUser.name} (${ROLES[currentUser.role]?.label || '회원'})`
+              : '프로필 연동'}
+          </span>
+        </button>
+      </div>
+    </header>
+  );
+}

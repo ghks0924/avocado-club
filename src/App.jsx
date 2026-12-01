@@ -1,0 +1,244 @@
+import React, { useState } from 'react';
+import { useClubData } from './hooks/useClubData';
+import { Sidebar } from './components/layout/Sidebar';
+import { TopHeader } from './components/layout/TopHeader';
+import { Toast } from './components/common/Toast';
+import { LoadingOverlay } from './components/common/LoadingOverlay';
+import { ConfirmModal } from './components/modals/ConfirmModal';
+import { FunAlertModal } from './components/modals/FunAlertModal';
+import { ProfileAuthModal } from './components/modals/ProfileAuthModal';
+import { EditRoleModal } from './components/modals/EditRoleModal';
+import { EditGameModal } from './components/modals/EditGameModal';
+import { GenreGuideModal } from './components/modals/GenreGuideModal';
+import { DashboardView } from './views/DashboardView';
+import { RecordView } from './views/RecordView';
+import { HallOfFameView } from './views/HallOfFameView';
+import { PlayersView } from './views/PlayersView';
+import { GamesView } from './views/GamesView';
+import { HistoryView } from './views/HistoryView';
+import { SecurityView } from './views/SecurityView';
+
+export default function App() {
+  const club = useClubData();
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  const handleSelectGames = () => {
+    club.setActiveTab('games');
+    club.setGameSubTab('list');
+  };
+
+  return (
+    <div className="min-h-screen flex bg-poster-dots text-avocado-ink">
+      <Toast message={club.toastMessage} />
+      <LoadingOverlay isLoading={club.isLoading} />
+
+      {/* Modals */}
+      <ConfirmModal
+        confirmModal={club.confirmModal}
+        onClose={() =>
+          club.setConfirmModal({
+            isOpen: false,
+            title: '',
+            message: '',
+            onConfirm: null,
+          })
+        }
+      />
+
+      <FunAlertModal
+        funAlertModal={club.funAlertModal}
+        onClose={() => club.setFunAlertModal({ isOpen: false, message: '' })}
+      />
+
+      <ProfileAuthModal
+        profileModal={club.profileModal}
+        setProfileModal={club.setProfileModal}
+        players={club.players}
+        currentUserId={club.currentUserId}
+        onSaveProfile={club.handleSaveProfile}
+        onLogoutProfile={club.handleLogoutProfile}
+      />
+
+      <EditRoleModal
+        editRoleModal={club.editRoleModal}
+        setEditRoleModal={club.setEditRoleModal}
+        onSaveRole={club.handleSaveRole}
+      />
+
+      <EditGameModal
+        editGameModal={club.editGameModal}
+        setEditGameModal={club.setEditGameModal}
+        onSaveEditGame={club.handleSaveEditGame}
+        onOpenGenreGuide={() => club.setIsGenreInfoModalOpen(true)}
+      />
+
+      <GenreGuideModal
+        isOpen={club.isGenreInfoModalOpen}
+        onClose={() => club.setIsGenreInfoModalOpen(false)}
+      />
+
+      {/* PC Fixed Left Sidebar */}
+      <Sidebar
+        activeTab={club.activeTab}
+        onSelectTab={(tab) => {
+          club.setActiveTab(tab);
+          club.setActiveCommentDate(null);
+        }}
+        onSelectRecord={club.handleRecordTabSelect}
+        onSelectGames={handleSelectGames}
+        currentUser={club.currentUser}
+        authLevel={club.authLevel}
+        isRemoteConnected={club.isRemoteConnected}
+        onAuthToggle={club.handleAuthToggle}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+      />
+
+      {/* Main Content Shell */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <TopHeader
+          activeTab={club.activeTab}
+          onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
+          onSelectRecord={club.handleRecordTabSelect}
+          currentUser={club.currentUser}
+          authLevel={club.authLevel}
+          onAuthToggle={club.handleAuthToggle}
+        />
+
+        <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 lg:px-8 py-6">
+          {club.activeTab === 'dashboard' && (
+            <DashboardView
+              uniqueDatesCount={club.uniqueDatesCount}
+              gamesCount={club.games.length}
+              fullMemberCount={club.fullMemberCount}
+              associateAndGuestCount={club.associateAndGuestCount}
+              recentDailyMeetings={club.recentDailyMeetings}
+              leaderboardData={club.leaderboardData}
+              players={club.players}
+              comments={club.comments}
+              activeCommentDate={club.activeCommentDate}
+              setActiveCommentDate={club.setActiveCommentDate}
+              commentTextInput={club.commentTextInput}
+              setCommentTextInput={club.setCommentTextInput}
+              currentUserId={club.currentUserId}
+              authLevel={club.authLevel}
+              onAddComment={club.handleAddComment}
+              onDeleteComment={club.handleDeleteComment}
+              onNavigateTab={club.setActiveTab}
+              onSelectRecord={club.handleRecordTabSelect}
+              onSelectGames={handleSelectGames}
+            />
+          )}
+
+          {club.activeTab === 'record' && (
+            <RecordView
+              authLevel={club.authLevel}
+              sessionDate={club.sessionDate}
+              setSessionDate={club.setSessionDate}
+              games={club.games}
+              selectedGameId={club.selectedGameId}
+              setSelectedGameId={club.setSelectedGameId}
+              playCount={club.playCount}
+              setPlayCount={club.setPlayCount}
+              players={club.players}
+              selectedPlayers={club.selectedPlayers}
+              onPlayerCheckbox={club.handlePlayerCheckbox}
+              activeRound={club.activeRound}
+              setActiveRound={club.setActiveRound}
+              roundScores={club.roundScores}
+              onRoundScoreChange={club.handleRoundScoreChange}
+              onSaveSession={club.handleSaveSession}
+              onRequireAuthToast={() =>
+                club.showToast(
+                  '🔑 상단의 프로필 연동 버튼을 눌러 정회원 인증을 완료해 주세요.'
+                )
+              }
+            />
+          )}
+
+          {club.activeTab === 'hof' && (
+            <HallOfFameView leaderboardData={club.leaderboardData} />
+          )}
+
+          {club.activeTab === 'players' && (
+            <PlayersView
+              filteredPlayers={club.filteredPlayers}
+              memberFilter={club.memberFilter}
+              setMemberFilter={club.setMemberFilter}
+              authLevel={club.authLevel}
+              newPlayerName={club.newPlayerName}
+              setNewPlayerName={club.setNewPlayerName}
+              newPlayerRole={club.newPlayerRole}
+              setNewPlayerRole={club.setNewPlayerRole}
+              onAddPlayer={club.handleAddPlayer}
+              onOpenEditRoleModal={club.handleOpenEditRoleModal}
+              onDeletePlayer={club.handleDeletePlayer}
+              onAuthToggle={club.handleAuthToggle}
+              sessions={club.sessions}
+            />
+          )}
+
+          {club.activeTab === 'games' && (
+            <GamesView
+              games={club.games}
+              gameSubTab={club.gameSubTab}
+              setGameSubTab={club.setGameSubTab}
+              authLevel={club.authLevel}
+              newGameName={club.newGameName}
+              setNewGameName={club.setNewGameName}
+              newGameGenre={club.newGameGenre}
+              setNewGameGenre={club.setNewGameGenre}
+              newGameDesc={club.newGameDesc}
+              setNewGameDesc={club.setNewGameDesc}
+              newGamePlayersRange={club.newGamePlayersRange}
+              setNewGamePlayersRange={club.setNewGamePlayersRange}
+              newGameBestPlayers={club.newGameBestPlayers}
+              setNewGameBestPlayers={club.setNewGameBestPlayers}
+              newGameOwner={club.newGameOwner}
+              setNewGameOwner={club.setNewGameOwner}
+              newGameNote={club.newGameNote}
+              setNewGameNote={club.setNewGameNote}
+              onAddGame={club.handleAddGame}
+              onOpenEditGameModal={club.handleOpenEditGameModal}
+              onDeleteGame={club.handleDeleteGame}
+              onOpenGenreGuide={() => club.setIsGenreInfoModalOpen(true)}
+              onAuthToggle={club.handleAuthToggle}
+            />
+          )}
+
+          {club.activeTab === 'history' && (
+            <HistoryView
+              recentDailyMeetings={club.recentDailyMeetings}
+              players={club.players}
+              comments={club.comments}
+              activeCommentDate={club.activeCommentDate}
+              setActiveCommentDate={club.setActiveCommentDate}
+              commentTextInput={club.commentTextInput}
+              setCommentTextInput={club.setCommentTextInput}
+              currentUserId={club.currentUserId}
+              authLevel={club.authLevel}
+              onAddComment={club.handleAddComment}
+              onDeleteComment={club.handleDeleteComment}
+              onDeleteDailySessions={club.handleDeleteDailySessions}
+            />
+          )}
+
+          {club.activeTab === 'security' && (
+            <SecurityView
+              currentUserId={club.currentUserId}
+              players={club.players}
+              pwChangeForm={club.pwChangeForm}
+              setPwChangeForm={club.setPwChangeForm}
+              onUpdateMyPassword={club.handleUpdateMyPassword}
+              onAuthToggle={club.handleAuthToggle}
+            />
+          )}
+        </main>
+
+        <footer className="text-center text-xs text-avocado-muted font-semibold py-5 border-t border-avocado-sage/60 bg-avocado-ivory/50">
+          🥑 아보카도 보드게임 동아리 · 사내 모임 및 랭킹 관리 시스템
+        </footer>
+      </div>
+    </div>
+  );
+}
