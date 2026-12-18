@@ -266,6 +266,7 @@ export function useClubData() {
 
     const loadInitialData = async () => {
       setIsLoading(true);
+      let tursoErrorMsg = '';
       try {
         const tursoRes = await fetch('/api/club');
         const contentType = tursoRes.headers.get('content-type') || '';
@@ -279,6 +280,10 @@ export function useClubData() {
             }
             return;
           }
+        } else if (tursoRes.status === 500 && contentType.includes('application/json')) {
+          const errBody = await tursoRes.json();
+          tursoErrorMsg = errBody?.error || 'Turso 서버 오류(500)';
+          console.error('[Turso API 500]', errBody);
         }
       } catch {
         // Fall through to legacy Google Sheets or local mode
@@ -298,7 +303,11 @@ export function useClubData() {
         applyRemoteData(sheetsData, 'sheets');
         if (!isCancelled) {
           setIsLoading(false);
-          showToast('🚀 구글 스프레드시트 데이터 동기화 완료!');
+          showToast(
+            tursoErrorMsg
+              ? `⚠️ Turso 오류로 구글 시트 모드로 동작 중 (${tursoErrorMsg})`
+              : '🚀 구글 스프레드시트 데이터 동기화 완료!'
+          );
         }
       } catch {
         if (!isCancelled) {
