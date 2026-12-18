@@ -33,11 +33,18 @@ export function Sidebar({
   onSelectGames,
   currentUser,
   authLevel,
-  isRemoteConnected,
+  syncMode,
   onAuthToggle,
   isMobileOpen,
   onCloseMobile,
 }) {
+  const isRemote = syncMode !== 'local';
+  const syncLabel =
+    syncMode === 'turso'
+      ? 'Turso DB 연동됨'
+      : syncMode === 'sheets'
+      ? '구글 시트 연동됨'
+      : '로컬 저장 모드';
   const handleNavClick = (id) => {
     if (id === 'record') {
       onSelectRecord();
@@ -132,22 +139,22 @@ export function Sidebar({
       <div className="p-4 border-t-2 border-avocado-sage/70 bg-avocado-paper/50 space-y-3">
         <div
           className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-bold ${
-            isRemoteConnected
+            isRemote
               ? 'bg-avocado-sage-soft border-avocado-sage text-avocado-olive-dark'
               : 'bg-avocado-mustard-soft border-avocado-mustard/60 text-[#8B6208]'
           }`}
         >
           <span className="flex items-center gap-1.5">
-            {isRemoteConnected ? (
+            {isRemote ? (
               <Cloud className="w-3.5 h-3.5" />
             ) : (
               <HardDrive className="w-3.5 h-3.5" />
             )}
-            <span>{isRemoteConnected ? '구글 시트 연동됨' : '로컬 저장 모드'}</span>
+            <span>{syncLabel}</span>
           </span>
           <span
             className={`w-2 h-2 rounded-full ${
-              isRemoteConnected ? 'bg-avocado-olive' : 'bg-avocado-mustard'
+              isRemote ? 'bg-avocado-olive' : 'bg-avocado-mustard'
             }`}
           />
         </div>

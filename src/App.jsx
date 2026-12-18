@@ -88,7 +88,7 @@ export default function App() {
         onSelectGames={handleSelectGames}
         currentUser={club.currentUser}
         authLevel={club.authLevel}
-        isRemoteConnected={club.isRemoteConnected}
+        syncMode={club.syncMode}
         onAuthToggle={club.handleAuthToggle}
         isMobileOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
