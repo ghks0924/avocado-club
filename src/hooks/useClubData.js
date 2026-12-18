@@ -468,7 +468,7 @@ export function useClubData() {
       setAuthLevel(getAuthLevelForRole(nextRole));
     }
 
-    sendRemoteUpdate('UPDATE_PLAYER_ROLE', {
+    sendRemoteUpdate('EDIT_PLAYER_ROLE', {
       playerId: targetId,
       role: nextRole,
     });
