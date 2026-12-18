@@ -202,6 +202,27 @@ async function ensureSchema(client) {
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL
         )`,
+        `CREATE TABLE IF NOT EXISTS notices (
+          id TEXT PRIMARY KEY,
+          category TEXT NOT NULL DEFAULT 'NOTICE',
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          author_id TEXT DEFAULT '',
+          author_name TEXT DEFAULT '',
+          is_pinned INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          updated_at TEXT DEFAULT ''
+        )`,
+        `CREATE TABLE IF NOT EXISTS next_meeting (
+          id TEXT PRIMARY KEY,
+          date TEXT DEFAULT '',
+          time TEXT DEFAULT '',
+          location TEXT DEFAULT '',
+          games_note TEXT DEFAULT '',
+          memo TEXT DEFAULT '',
+          updated_by TEXT DEFAULT '',
+          updated_at TEXT DEFAULT ''
+        )`,
       ],
       'write'
     );
@@ -233,15 +254,18 @@ async function ensureSchema(client) {
 }
 
 async function handleGet(client, res) {
-  const [playersRes, gamesRes, sessionsRes, commentsRes] = await client.batch(
-    [
-      'SELECT id, name, role, join_date, tier FROM players ORDER BY created_at ASC, rowid ASC',
-      'SELECT id, name, genre, desc, players_range, best_players, owner, note FROM games ORDER BY sort_order ASC, rowid ASC',
-      'SELECT id, date, game_id, players_json FROM sessions ORDER BY date DESC, rowid DESC',
-      'SELECT id, date, player_id, text, timestamp FROM comments ORDER BY rowid ASC',
-    ],
-    'read'
-  );
+  const [playersRes, gamesRes, sessionsRes, commentsRes, noticesRes, nextMeetingRes] =
+    await client.batch(
+      [
+        'SELECT id, name, role, join_date, tier FROM players ORDER BY created_at ASC, rowid ASC',
+        'SELECT id, name, genre, desc, players_range, best_players, owner, note FROM games ORDER BY sort_order ASC, rowid ASC',
+        'SELECT id, date, game_id, players_json FROM sessions ORDER BY date DESC, rowid DESC',
+        'SELECT id, date, player_id, text, timestamp FROM comments ORDER BY rowid ASC',
+        'SELECT id, category, title, content, author_id, author_name, is_pinned, created_at, updated_at FROM notices ORDER BY is_pinned DESC, created_at DESC, rowid DESC',
+        "SELECT date, time, location, games_note, memo, updated_by, updated_at FROM next_meeting WHERE id = 'upcoming'",
+      ],
+      'read'
+    );
 
   const players = playersRes.rows.map((r) => ({
     id: r.id,
@@ -285,12 +309,39 @@ async function handleGet(client, res) {
     timestamp: cleanRemoteTimestamp(r.timestamp),
   }));
 
+  const notices = noticesRes.rows.map((r) => ({
+    id: r.id,
+    category: r.category || 'NOTICE',
+    title: r.title,
+    content: r.content,
+    authorId: r.author_id || '',
+    authorName: r.author_name || '',
+    isPinned: Boolean(r.is_pinned),
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || '',
+  }));
+
+  const nmRow = nextMeetingRes.rows[0];
+  const nextMeeting = nmRow
+    ? {
+        date: nmRow.date || '',
+        time: nmRow.time || '',
+        location: nmRow.location || '',
+        gamesNote: nmRow.games_note || '',
+        memo: nmRow.memo || '',
+        updatedBy: nmRow.updated_by || '',
+        updatedAt: nmRow.updated_at || '',
+      }
+    : null;
+
   return res.status(200).json({
     mode: 'turso',
     players,
     games,
     sessions,
     comments,
+    notices,
+    nextMeeting,
   });
 }
 
@@ -504,6 +555,78 @@ async function handlePost(client, req, res) {
       await client.execute({
         sql: 'DELETE FROM comments WHERE id = ?',
         args: [String(body.commentId || '')],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'ADD_NOTICE': {
+      const n = body.notice;
+      if (!n?.id || !n?.title) {
+        return res.status(400).json({ success: false, error: 'Invalid notice payload' });
+      }
+      await client.execute({
+        sql: `INSERT OR REPLACE INTO notices
+              (id, category, title, content, author_id, author_name, is_pinned, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          String(n.id),
+          String(n.category || 'NOTICE'),
+          String(n.title),
+          String(n.content || ''),
+          String(n.authorId || ''),
+          String(n.authorName || ''),
+          n.isPinned ? 1 : 0,
+          String(n.createdAt || ''),
+          String(n.updatedAt || ''),
+        ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'UPDATE_NOTICE': {
+      const n = body.notice;
+      if (!n?.id || !n?.title) {
+        return res.status(400).json({ success: false, error: 'Invalid notice payload' });
+      }
+      await client.execute({
+        sql: `UPDATE notices
+              SET category = ?, title = ?, content = ?, is_pinned = ?, updated_at = ?
+              WHERE id = ?`,
+        args: [
+          String(n.category || 'NOTICE'),
+          String(n.title),
+          String(n.content || ''),
+          n.isPinned ? 1 : 0,
+          String(n.updatedAt || ''),
+          String(n.id),
+        ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'DELETE_NOTICE': {
+      await client.execute({
+        sql: 'DELETE FROM notices WHERE id = ?',
+        args: [String(body.noticeId || '')],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'UPDATE_NEXT_MEETING': {
+      const nm = body.nextMeeting || {};
+      await client.execute({
+        sql: `INSERT OR REPLACE INTO next_meeting
+              (id, date, time, location, games_note, memo, updated_by, updated_at)
+              VALUES ('upcoming', ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          String(nm.date || ''),
+          String(nm.time || ''),
+          String(nm.location || ''),
+          String(nm.gamesNote || ''),
+          String(nm.memo || ''),
+          String(nm.updatedBy || ''),
+          String(nm.updatedAt || ''),
+        ],
       });
       return res.status(200).json({ success: true });
     }

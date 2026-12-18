@@ -92,6 +92,14 @@ export function useClubData() {
     return normalized;
   });
 
+  const [notices, setNotices] = useState(() =>
+    safeParseStorage(STORAGE_KEYS.NOTICES, [])
+  );
+
+  const [nextMeeting, setNextMeeting] = useState(() =>
+    safeParseStorage(STORAGE_KEYS.NEXT_MEETING, null)
+  );
+
   const initialSession = useMemo(() => readInitialAuthSession(), []);
   const [authLevel, setAuthLevel] = useState(initialSession.authLevel);
   const [currentUserId, setCurrentUserId] = useState(initialSession.userId);
@@ -271,6 +279,12 @@ export function useClubData() {
         });
         setComments(grouped);
       }
+      if (Array.isArray(data.notices)) {
+        setNotices(data.notices);
+      }
+      if (data.nextMeeting !== undefined) {
+        setNextMeeting(data.nextMeeting);
+      }
     };
 
     const loadInitialData = async () => {
@@ -348,6 +362,17 @@ export function useClubData() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.COMMENTS, JSON.stringify(comments));
   }, [comments]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.NOTICES, JSON.stringify(notices));
+  }, [notices]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      STORAGE_KEYS.NEXT_MEETING,
+      JSON.stringify(nextMeeting)
+    );
+  }, [nextMeeting]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.AUTH_LEVEL, authLevel);
@@ -897,6 +922,120 @@ export function useClubData() {
     });
   };
 
+  // Board / Notice Handlers
+  const handleAddNotice = ({ category, title, content, isPinned }) => {
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 게시글 작성은 정회원 이상 로그인 후 가능합니다.');
+      return false;
+    }
+    if (!title?.trim() || !content?.trim()) {
+      showToast('⚠️ 제목과 내용을 모두 입력해 주세요.');
+      return false;
+    }
+
+    const author = players.find((p) => p.id === currentUserId);
+    const nowIso = new Date().toISOString();
+    const newNotice = {
+      id: `n_${Date.now()}`,
+      category: category || 'NOTICE',
+      title: title.trim(),
+      content: content.trim(),
+      authorId: currentUserId || '',
+      authorName: author?.name || '운영진',
+      isPinned: Boolean(isPinned),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    setNotices((prev) =>
+      [newNotice, ...prev].sort((a, b) => {
+        if (Boolean(b.isPinned) !== Boolean(a.isPinned)) {
+          return b.isPinned ? 1 : -1;
+        }
+        return String(b.createdAt).localeCompare(String(a.createdAt));
+      })
+    );
+
+    sendRemoteUpdate('ADD_NOTICE', { notice: newNotice });
+    showToast('📢 게시글이 등록되었습니다.');
+    return newNotice.id;
+  };
+
+  const handleUpdateNotice = (updatedNotice) => {
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 수정 권한이 없습니다.');
+      return false;
+    }
+    if (!updatedNotice?.title?.trim() || !updatedNotice?.content?.trim()) {
+      showToast('⚠️ 제목과 내용을 모두 입력해 주세요.');
+      return false;
+    }
+
+    const savedNotice = {
+      ...updatedNotice,
+      title: updatedNotice.title.trim(),
+      content: updatedNotice.content.trim(),
+      isPinned: Boolean(updatedNotice.isPinned),
+      updatedAt: new Date().toISOString(),
+    };
+
+    setNotices((prev) =>
+      prev
+        .map((item) => (item.id === savedNotice.id ? savedNotice : item))
+        .sort((a, b) => {
+          if (Boolean(b.isPinned) !== Boolean(a.isPinned)) {
+            return b.isPinned ? 1 : -1;
+          }
+          return String(b.createdAt).localeCompare(String(a.createdAt));
+        })
+    );
+
+    sendRemoteUpdate('UPDATE_NOTICE', { notice: savedNotice });
+    showToast('✏️ 게시글이 수정되었습니다.');
+    return true;
+  };
+
+  const handleDeleteNotice = (notice, onDeleted) => {
+    if (
+      authLevel !== 'ADMIN' &&
+      (!currentUserId || currentUserId !== notice.authorId)
+    ) {
+      showToast('⚠️ 작성자 본인 또는 운영진만 삭제할 수 있습니다.');
+      return;
+    }
+    triggerConfirm(
+      '게시글 삭제',
+      `'${notice.title}' 글을 정말 삭제하시겠습니까?`,
+      () => {
+        setNotices((prev) => prev.filter((item) => item.id !== notice.id));
+        sendRemoteUpdate('DELETE_NOTICE', { noticeId: notice.id });
+        showToast('🗑️ 게시글이 삭제되었습니다.');
+        if (onDeleted) onDeleted();
+      }
+    );
+  };
+
+  const handleSaveNextMeeting = (formValues) => {
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 다음 모임 일정 등록은 정회원 이상 가능합니다.');
+      return false;
+    }
+    const author = players.find((p) => p.id === currentUserId);
+    const updated = {
+      date: formatDate(formValues.date) || '',
+      time: (formValues.time || '').trim(),
+      location: (formValues.location || '').trim(),
+      gamesNote: (formValues.gamesNote || '').trim(),
+      memo: (formValues.memo || '').trim(),
+      updatedBy: author?.name || '회원',
+      updatedAt: new Date().toISOString(),
+    };
+    setNextMeeting(updated);
+    sendRemoteUpdate('UPDATE_NEXT_MEETING', { nextMeeting: updated });
+    showToast('🗓️ 다음 모임 일정이 저장되었습니다.');
+    return true;
+  };
+
   // Derived data
   const leaderboardData = useMemo(
     () => getLeaderboard(players, sessions),
@@ -1006,6 +1145,8 @@ export function useClubData() {
     games,
     sessions,
     comments,
+    notices,
+    nextMeeting,
     authLevel,
     currentUserId,
     currentUser,
@@ -1110,5 +1251,9 @@ export function useClubData() {
     handleDeleteDailySessions,
     handleAddComment,
     handleDeleteComment,
+    handleAddNotice,
+    handleUpdateNotice,
+    handleDeleteNotice,
+    handleSaveNextMeeting,
   };
 }

@@ -11,6 +11,7 @@ import { EditRoleModal } from './components/modals/EditRoleModal';
 import { EditGameModal } from './components/modals/EditGameModal';
 import { GenreGuideModal } from './components/modals/GenreGuideModal';
 import { DashboardView } from './views/DashboardView';
+import { BoardView } from './views/BoardView';
 import { RecordView } from './views/RecordView';
 import { HallOfFameView } from './views/HallOfFameView';
 import { PlayersView } from './views/PlayersView';
@@ -117,6 +118,8 @@ export default function App() {
               currentSeasonTierMap={club.currentSeasonTierMap}
               players={club.players}
               comments={club.comments}
+              notices={club.notices}
+              nextMeeting={club.nextMeeting}
               activeCommentDate={club.activeCommentDate}
               setActiveCommentDate={club.setActiveCommentDate}
               commentTextInput={club.commentTextInput}
@@ -125,9 +128,22 @@ export default function App() {
               authLevel={club.authLevel}
               onAddComment={club.handleAddComment}
               onDeleteComment={club.handleDeleteComment}
+              onSaveNextMeeting={club.handleSaveNextMeeting}
               onNavigateTab={club.setActiveTab}
               onSelectRecord={club.handleRecordTabSelect}
               onSelectGames={handleSelectGames}
+            />
+          )}
+
+          {club.activeTab === 'board' && (
+            <BoardView
+              notices={club.notices}
+              authLevel={club.authLevel}
+              currentUserId={club.currentUserId}
+              onAddNotice={club.handleAddNotice}
+              onUpdateNotice={club.handleUpdateNotice}
+              onDeleteNotice={club.handleDeleteNotice}
+              onAuthToggle={club.handleAuthToggle}
             />
           )}
 
