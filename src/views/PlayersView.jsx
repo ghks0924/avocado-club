@@ -3,6 +3,7 @@ import { UserPlus, Lock, Pencil, Trash2 } from 'lucide-react';
 import { ROLES, ROLE_OPTIONS } from '../constants/roles';
 import { formatDate } from '../utils/dateUtils';
 import { getPlayerStats } from '../utils/statsUtils';
+import { TierBadge } from '../components/common/TierBadge';
 
 const FILTER_OPTIONS = [
   { key: 'ALL', label: '전체' },
@@ -153,13 +154,16 @@ export function PlayersView({
                       <div className="font-extrabold text-avocado-ink text-base truncate">
                         {p.name}
                       </div>
-                      <span
-                        className={`text-xs px-2.5 py-0.5 rounded-full font-bold mt-1.5 inline-block ${
-                          ROLES[p.role]?.badgeColor
-                        }`}
-                      >
-                        {ROLES[p.role]?.emojiLabel}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <span
+                          className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
+                            ROLES[p.role]?.badgeColor
+                          }`}
+                        >
+                          {ROLES[p.role]?.emojiLabel}
+                        </span>
+                        <TierBadge tier={p.tier} size="xs" />
+                      </div>
                       <div className="text-xs text-avocado-muted mt-1.5 tabular-nums">
                         가입일: {formatDate(p.joinDate) || '기본'}
                       </div>

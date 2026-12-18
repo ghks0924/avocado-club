@@ -171,6 +171,7 @@ async function ensureSchema(client) {
           role TEXT NOT NULL DEFAULT 'REGULAR',
           join_date TEXT DEFAULT '',
           password TEXT NOT NULL DEFAULT '1234',
+          tier TEXT DEFAULT '',
           created_at INTEGER DEFAULT (unixepoch())
         )`,
         `CREATE TABLE IF NOT EXISTS games (
@@ -205,6 +206,12 @@ async function ensureSchema(client) {
       'write'
     );
 
+    const colsRes = await client.execute('PRAGMA table_info(players)');
+    const hasTierCol = colsRes.rows.some((r) => r.name === 'tier');
+    if (!hasTierCol) {
+      await client.execute("ALTER TABLE players ADD COLUMN tier TEXT DEFAULT ''");
+    }
+
     const metaRes = await client.execute({
       sql: 'SELECT value FROM app_meta WHERE key = ?',
       args: ['initialized_v1'],
@@ -228,7 +235,7 @@ async function ensureSchema(client) {
 async function handleGet(client, res) {
   const [playersRes, gamesRes, sessionsRes, commentsRes] = await client.batch(
     [
-      'SELECT id, name, role, join_date FROM players ORDER BY created_at ASC, rowid ASC',
+      'SELECT id, name, role, join_date, tier FROM players ORDER BY created_at ASC, rowid ASC',
       'SELECT id, name, genre, desc, players_range, best_players, owner, note FROM games ORDER BY sort_order ASC, rowid ASC',
       'SELECT id, date, game_id, players_json FROM sessions ORDER BY date DESC, rowid DESC',
       'SELECT id, date, player_id, text, timestamp FROM comments ORDER BY rowid ASC',
@@ -241,6 +248,7 @@ async function handleGet(client, res) {
     name: r.name,
     role: r.role || 'REGULAR',
     joinDate: r.join_date || '',
+    tier: r.tier || '',
   }));
 
   const games = gamesRes.rows.map((r) => ({
@@ -342,14 +350,15 @@ async function handlePost(client, req, res) {
         return res.status(400).json({ success: false, error: 'Invalid player payload' });
       }
       await client.execute({
-        sql: `INSERT OR REPLACE INTO players (id, name, role, join_date, password)
-              VALUES (?, ?, ?, ?, ?)`,
+        sql: `INSERT OR REPLACE INTO players (id, name, role, join_date, password, tier)
+              VALUES (?, ?, ?, ?, ?, ?)`,
         args: [
           String(p.id),
           String(p.name),
           String(p.role || 'REGULAR'),
           formatDate(p.joinDate) || '',
           String(p.password || '1234'),
+          String(p.tier || ''),
         ],
       });
       return res.status(200).json({ success: true });
@@ -360,6 +369,26 @@ async function handlePost(client, req, res) {
         sql: 'UPDATE players SET role = ? WHERE id = ?',
         args: [String(body.role || 'REGULAR'), String(body.playerId || '')],
       });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'EDIT_PLAYER_TIER': {
+      await client.execute({
+        sql: 'UPDATE players SET tier = ? WHERE id = ?',
+        args: [String(body.tier || ''), String(body.playerId || '')],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'APPLY_SEASON_TIERS': {
+      const updates = Array.isArray(body.updates) ? body.updates : [];
+      if (updates.length > 0) {
+        const stmts = updates.map((item) => ({
+          sql: 'UPDATE players SET tier = ? WHERE id = ?',
+          args: [String(item.tier || ''), String(item.playerId || '')],
+        }));
+        await client.batch(stmts, 'write');
+      }
       return res.status(200).json({ success: true });
     }
 
