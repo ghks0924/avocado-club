@@ -11,6 +11,8 @@ import {
   Send,
 } from 'lucide-react';
 import { ROLES } from '../constants/roles';
+import { TIERS, TIER_ORDER } from '../constants/tiers';
+import { getSeasonLabel } from '../utils/seasonUtils';
 import { formatDate } from '../utils/dateUtils';
 import {
   AvocadoMascot,
@@ -25,6 +27,8 @@ export function DashboardView({
   associateAndGuestCount,
   recentDailyMeetings,
   leaderboardData,
+  currentSeasonKey,
+  currentSeasonTierMap,
   players,
   comments,
   activeCommentDate,
@@ -379,70 +383,102 @@ export function DashboardView({
             </div>
           </section>
 
-          {/* Hall of Fame TOP 5 */}
+          {/* 4-Tier Table Card */}
           <section className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl shadow-poster overflow-hidden">
-            <div className="px-5 py-3.5 bg-avocado-mustard-soft border-b-2 border-avocado-mustard/60 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-[#8B6208]" />
-                <h2 className="font-display text-lg text-avocado-ink">
-                  명예의 전당 TOP 5
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('hof')}
-                className="text-xs font-extrabold text-avocado-olive hover:underline"
-              >
-                더보기 →
-              </button>
-            </div>
+            {(() => {
+              const hasConfirmedTiers = players.some((p) => Boolean(p.tier));
+              const scoreById = new Map(
+                leaderboardData.map((p) => [p.id, p.totalPoints])
+              );
 
-            <div className="p-4 divide-y divide-avocado-sage/40">
-              {leaderboardData.slice(0, 5).map((player, idx) => {
-                const rank = idx + 1;
-                const rankLabel =
-                  rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}위`;
-                return (
-                  <div
-                    key={player.id}
-                    className="py-3 px-2 flex items-center justify-between hover:bg-avocado-cream/70 rounded-xl transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-base font-black w-8 text-center shrink-0 tabular-nums">
-                        {rankLabel}
+              return (
+                <>
+                  <div className="px-5 py-3.5 bg-avocado-mustard-soft border-b-2 border-avocado-mustard/60 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Trophy className="w-4 h-4 text-[#8B6208] shrink-0" />
+                      <h2 className="font-display text-lg text-avocado-ink truncate">
+                        시즌 티어 표
+                      </h2>
+                      <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-white/80 border border-avocado-mustard/70 text-[#7C590A] shrink-0">
+                        {hasConfirmedTiers ? '공식 유지' : `${getSeasonLabel(currentSeasonKey).split(' ')[0]} 예상`}
                       </span>
-                      <div className="min-w-0">
-                        <div className="font-bold text-sm text-avocado-ink flex flex-wrap items-center gap-1.5">
-                          <span className="truncate">{player.name}</span>
-                          <span
-                            className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${
-                              ROLES[player.role]?.badgeColor
-                            }`}
-                          >
-                            {ROLES[player.role]?.emojiLabel}
-                          </span>
-                          <TierBadge tier={player.tier} size="xs" />
-                        </div>
-                        <div className="text-xs text-avocado-muted font-medium mt-0.5 tabular-nums">
-                          {player.playCount}회 플레이 · 1위 {player.wins}회
-                        </div>
-                      </div>
                     </div>
-                    <div className="text-right shrink-0 ml-2">
-                      <span className="font-display text-lg text-avocado-olive tabular-nums">
-                        {player.totalPoints}점
-                      </span>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('hof')}
+                      className="text-xs font-extrabold text-avocado-olive hover:underline shrink-0"
+                    >
+                      전체 보기 →
+                    </button>
+                  </div>
+
+                  <div className="p-4">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="text-xs text-avocado-muted border-b-2 border-avocado-sage/70">
+                            <th className="py-2 px-2.5 font-extrabold w-28">등급</th>
+                            <th className="py-2 px-2.5 font-extrabold w-14 text-center">정원</th>
+                            <th className="py-2 px-2.5 font-extrabold">해당 회원</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-avocado-sage/45 text-sm">
+                          {TIER_ORDER.map((tierKey) => {
+                            const meta = TIERS[tierKey];
+                            const members = hasConfirmedTiers
+                              ? players
+                                  .filter((p) => p.tier === tierKey)
+                                  .sort(
+                                    (a, b) =>
+                                      (scoreById.get(b.id) || 0) -
+                                      (scoreById.get(a.id) || 0)
+                                  )
+                              : leaderboardData.filter(
+                                  (p) => currentSeasonTierMap.get(p.id) === tierKey
+                                );
+
+                            return (
+                              <tr
+                                key={tierKey}
+                                className="hover:bg-avocado-cream/65 transition-colors"
+                              >
+                                <td className="py-3 px-2.5 align-middle">
+                                  <TierBadge tier={tierKey} size="sm" />
+                                </td>
+                                <td className="py-3 px-2.5 text-center text-xs font-extrabold text-avocado-muted tabular-nums align-middle">
+                                  {meta.quota}명
+                                </td>
+                                <td className="py-3 px-2.5 align-middle">
+                                  {members.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {members.map((m) => (
+                                        <span
+                                          key={m.id}
+                                          className="inline-flex items-center gap-1.5 bg-avocado-cream px-2.5 py-1 rounded-xl border border-avocado-sage text-xs font-bold text-avocado-ink"
+                                        >
+                                          <span>{m.name}</span>
+                                          <span className="text-[11px] font-extrabold text-avocado-olive tabular-nums">
+                                            {scoreById.get(m.id) ?? 0}점
+                                          </span>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-avocado-muted font-medium">
+                                      배정 대기중
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
-                );
-              })}
-
-              {leaderboardData.length === 0 && (
-                <div className="text-center py-10 text-avocado-muted text-sm font-medium">
-                  아직 등록된 랭킹 데이터가 없습니다.
-                </div>
-              )}
-            </div>
+                </>
+              );
+            })()}
           </section>
         </div>
       </div>

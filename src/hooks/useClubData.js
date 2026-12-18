@@ -918,6 +918,24 @@ export function useClubData() {
     [players, seasonSessions]
   );
 
+  const currentSeasonKey = getCurrentSeasonKey();
+  const currentSeasonSessions = useMemo(
+    () => filterSessionsBySeason(sessions, currentSeasonKey),
+    [sessions, currentSeasonKey]
+  );
+  const currentSeasonLeaderboard = useMemo(
+    () => getLeaderboard(players, currentSeasonSessions),
+    [players, currentSeasonSessions]
+  );
+  const currentSeasonTierMap = useMemo(
+    () =>
+      computeSeasonTierMap(
+        currentSeasonLeaderboard,
+        currentSeasonSessions.length > 0
+      ),
+    [currentSeasonLeaderboard, currentSeasonSessions.length]
+  );
+
   const seasonTierMap = useMemo(
     () => computeSeasonTierMap(seasonLeaderboardData, seasonSessions.length > 0),
     [seasonLeaderboardData, seasonSessions.length]
@@ -1002,6 +1020,8 @@ export function useClubData() {
     seasonSessions,
     seasonLeaderboardData,
     seasonTierMap,
+    currentSeasonKey,
+    currentSeasonTierMap,
     recentDailyMeetings,
     filteredPlayers,
     fullMemberCount,
