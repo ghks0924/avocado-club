@@ -35,6 +35,14 @@ function readInitialAuthSession() {
 }
 import { formatDate, cleanRemoteTimestamp } from '../utils/dateUtils';
 import { getLeaderboard, getRecentDailyMeetings } from '../utils/statsUtils';
+import {
+  getCurrentSeasonKey,
+  getAvailableSeasonKeys,
+  filterSessionsBySeason,
+  computeSeasonTierMap,
+  getSeasonLabel,
+} from '../utils/seasonUtils';
+import { isTierEligibleRole } from '../constants/tiers';
 
 function safeParseStorage(key, fallback) {
   try {
@@ -48,12 +56,11 @@ function safeParseStorage(key, fallback) {
 export function useClubData() {
   const [players, setPlayers] = useState(() => {
     const parsed = safeParseStorage(STORAGE_KEYS.PLAYERS, []);
-    return parsed.map((p) => {
-      if (!p.role) {
-        return { ...p, role: p.isGuest ? 'GUEST' : 'REGULAR' };
-      }
-      return p;
-    });
+    return parsed.map((p) => ({
+      ...p,
+      role: p.role || (p.isGuest ? 'GUEST' : 'REGULAR'),
+      tier: p.tier || '',
+    }));
   });
 
   const [games, setGames] = useState(() => {
@@ -92,6 +99,7 @@ export function useClubData() {
   // Navigation & UI state
   const [activeTab, setActiveTab] = useState('dashboard');
   const [gameSubTab, setGameSubTab] = useState('list');
+  const [selectedSeason, setSelectedSeason] = useState(() => getCurrentSeasonKey());
   const [syncMode, setSyncMode] = useState(() => (API_URL ? 'sheets' : 'local'));
   const [isLoading, setIsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
@@ -121,6 +129,7 @@ export function useClubData() {
     isOpen: false,
     player: null,
     selectedRole: 'REGULAR',
+    selectedTier: '',
   });
 
   const [isGenreInfoModalOpen, setIsGenreInfoModalOpen] = useState(false);
@@ -570,13 +579,18 @@ export function useClubData() {
       isOpen: true,
       player,
       selectedRole: player.role || 'REGULAR',
+      selectedTier: player.tier || '',
     });
   };
 
   const handleSaveRole = () => {
     if (authLevel !== 'ADMIN' || !editRoleModal.player) return;
-    const targetId = editRoleModal.player.id;
+    const targetPlayer = editRoleModal.player;
+    const targetId = targetPlayer.id;
     const nextRole = editRoleModal.selectedRole;
+    const nextTier = isTierEligibleRole(nextRole)
+      ? editRoleModal.selectedTier || ''
+      : '';
 
     const uniqueLabel = UNIQUE_ROLE_LABELS[nextRole];
     if (
@@ -588,20 +602,36 @@ export function useClubData() {
     }
 
     setPlayers(
-      players.map((p) => (p.id === targetId ? { ...p, role: nextRole } : p))
+      players.map((p) =>
+        p.id === targetId ? { ...p, role: nextRole, tier: nextTier } : p
+      )
     );
 
     if (currentUserId === targetId) {
       setAuthLevel(getAuthLevelForRole(nextRole));
     }
 
-    sendRemoteUpdate('EDIT_PLAYER_ROLE', {
-      playerId: targetId,
-      role: nextRole,
-    });
+    if (nextRole !== (targetPlayer.role || 'REGULAR')) {
+      sendRemoteUpdate('EDIT_PLAYER_ROLE', {
+        playerId: targetId,
+        role: nextRole,
+      });
+    }
 
-    setEditRoleModal({ isOpen: false, player: null, selectedRole: 'REGULAR' });
-    showToast(`✏️ ${editRoleModal.player.name} 님의 등급이 변경되었습니다.`);
+    if (nextTier !== (targetPlayer.tier || '')) {
+      sendRemoteUpdate('EDIT_PLAYER_TIER', {
+        playerId: targetId,
+        tier: nextTier,
+      });
+    }
+
+    setEditRoleModal({
+      isOpen: false,
+      player: null,
+      selectedRole: 'REGULAR',
+      selectedTier: '',
+    });
+    showToast(`✏️ ${targetPlayer.name} 님의 정보가 변경되었습니다.`);
   };
 
   const handleDeletePlayer = (player) => {
@@ -873,6 +903,60 @@ export function useClubData() {
     [players, sessions]
   );
 
+  const availableSeasonKeys = useMemo(
+    () => getAvailableSeasonKeys(sessions),
+    [sessions]
+  );
+
+  const seasonSessions = useMemo(
+    () => filterSessionsBySeason(sessions, selectedSeason),
+    [sessions, selectedSeason]
+  );
+
+  const seasonLeaderboardData = useMemo(
+    () => getLeaderboard(players, seasonSessions),
+    [players, seasonSessions]
+  );
+
+  const seasonTierMap = useMemo(
+    () => computeSeasonTierMap(seasonLeaderboardData, seasonSessions.length > 0),
+    [seasonLeaderboardData, seasonSessions.length]
+  );
+
+  const handleApplySeasonTiers = () => {
+    if (authLevel !== 'ADMIN') {
+      showToast('⚠️ 6개월 티어 확정은 운영진 권한이 필요합니다.');
+      return;
+    }
+    if (seasonSessions.length === 0) {
+      showToast('⚠️ 해당 시즌에 기록된 경기가 없어 티어를 확정할 수 없습니다.');
+      return;
+    }
+
+    const seasonTitle = getSeasonLabel(selectedSeason);
+    triggerConfirm(
+      '6개월 유지 등급 일괄 확정',
+      `${seasonTitle} 순위를 기준으로 정회원 티어(마스터 1·골드 2·실버 2·브론즈 2)를 공식 유지 등급으로 저장할까요?`,
+      () => {
+        const updates = players.map((p) => ({
+          playerId: p.id,
+          tier: seasonTierMap.get(p.id) || '',
+        }));
+
+        const updateMap = new Map(updates.map((u) => [u.playerId, u.tier]));
+        setPlayers(
+          players.map((p) => ({
+            ...p,
+            tier: updateMap.get(p.id) || '',
+          }))
+        );
+
+        sendRemoteUpdate('APPLY_SEASON_TIERS', { updates });
+        showToast(`🏆 ${seasonTitle} 유지 등급이 확정 저장되었습니다!`);
+      }
+    );
+  };
+
   const recentDailyMeetings = useMemo(
     () => getRecentDailyMeetings(sessions, games),
     [sessions, games]
@@ -912,6 +996,12 @@ export function useClubData() {
 
     // Derived Stats
     leaderboardData,
+    availableSeasonKeys,
+    selectedSeason,
+    setSelectedSeason,
+    seasonSessions,
+    seasonLeaderboardData,
+    seasonTierMap,
     recentDailyMeetings,
     filteredPlayers,
     fullMemberCount,
@@ -987,6 +1077,7 @@ export function useClubData() {
     handleAddPlayer,
     handleOpenEditRoleModal,
     handleSaveRole,
+    handleApplySeasonTiers,
     handleDeletePlayer,
     handleAddGame,
     handleOpenEditGameModal,

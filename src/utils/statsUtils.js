@@ -1,4 +1,4 @@
-import { formatDate } from './dateUtils';
+import { formatDate } from './dateUtils.js';
 
 export function getRecentDailyMeetings(sessions, games) {
   const dailyGroups = {};
@@ -61,6 +61,7 @@ export function getLeaderboard(players, sessions) {
       id: p.id,
       name: p.name,
       role: p.role || 'REGULAR',
+      tier: p.tier || '',
       totalPoints: 0,
       playCount: 0,
       wins: 0,

@@ -156,7 +156,16 @@ export default function App() {
           )}
 
           {club.activeTab === 'hof' && (
-            <HallOfFameView leaderboardData={club.leaderboardData} />
+            <HallOfFameView
+              seasonLeaderboardData={club.seasonLeaderboardData}
+              availableSeasonKeys={club.availableSeasonKeys}
+              selectedSeason={club.selectedSeason}
+              setSelectedSeason={club.setSelectedSeason}
+              seasonSessionsCount={club.seasonSessions.length}
+              seasonTierMap={club.seasonTierMap}
+              authLevel={club.authLevel}
+              onApplySeasonTiers={club.handleApplySeasonTiers}
+            />
           )}
 
           {club.activeTab === 'players' && (

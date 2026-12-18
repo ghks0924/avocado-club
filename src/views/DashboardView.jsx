@@ -17,6 +17,7 @@ import {
   MeepleIcon,
   PosterDiceIcon,
 } from '../components/icons/AvocadoIllustrations';
+import { TierBadge } from '../components/common/TierBadge';
 
 export function DashboardView({
   uniqueDatesCount,
@@ -184,7 +185,7 @@ export function DashboardView({
                                   </span>
                                 </td>
                                 <td className="py-2.5 px-2 font-bold text-avocado-ink">
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-1.5">
                                     <span>{plObj?.name || '탈퇴원'}</span>
                                     {plObj && (
                                       <span
@@ -195,6 +196,7 @@ export function DashboardView({
                                         {ROLES[plObj.role]?.emojiLabel}
                                       </span>
                                     )}
+                                    <TierBadge tier={plObj?.tier} size="xs" />
                                   </div>
                                 </td>
                                 <td className="py-2.5 px-2 text-right pr-3 font-extrabold text-avocado-olive tabular-nums">
@@ -410,7 +412,7 @@ export function DashboardView({
                         {rankLabel}
                       </span>
                       <div className="min-w-0">
-                        <div className="font-bold text-sm text-avocado-ink flex items-center gap-1.5">
+                        <div className="font-bold text-sm text-avocado-ink flex flex-wrap items-center gap-1.5">
                           <span className="truncate">{player.name}</span>
                           <span
                             className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${
@@ -419,6 +421,7 @@ export function DashboardView({
                           >
                             {ROLES[player.role]?.emojiLabel}
                           </span>
+                          <TierBadge tier={player.tier} size="xs" />
                         </div>
                         <div className="text-xs text-avocado-muted font-medium mt-0.5 tabular-nums">
                           {player.playCount}회 플레이 · 1위 {player.wins}회
