@@ -11,6 +11,12 @@ export const ROLES = {
     emojiLabel: '💼 총무',
     badgeColor: 'bg-[#FFF3CC] text-[#8B6208] border border-[#E6BA47]',
   },
+  CHIEF_OF_STAFF: {
+    key: 'CHIEF_OF_STAFF',
+    label: '비서실장',
+    emojiLabel: '📋 비서실장',
+    badgeColor: 'bg-[#FFF3CC] text-[#8B6208] border border-[#E6BA47]',
+  },
   REGULAR: {
     key: 'REGULAR',
     label: '정회원',
@@ -34,7 +40,22 @@ export const ROLES = {
 export const ROLE_OPTIONS = [
   { value: 'PRESIDENT', label: '👑 회장 (최대 1명)' },
   { value: 'TREASURER', label: '💼 총무 (최대 1명)' },
+  { value: 'CHIEF_OF_STAFF', label: '📋 비서실장 (최대 1명)' },
   { value: 'REGULAR', label: '🌳 정회원' },
   { value: 'ASSOCIATE', label: '🌱 준회원' },
   { value: 'GUEST', label: '👤 게스트' },
 ];
+
+export const EXECUTIVE_ROLES = ['PRESIDENT', 'TREASURER', 'CHIEF_OF_STAFF'];
+
+export const UNIQUE_ROLE_LABELS = {
+  PRESIDENT: '회장',
+  TREASURER: '총무',
+  CHIEF_OF_STAFF: '비서실장',
+};
+
+export function getAuthLevelForRole(role) {
+  if (EXECUTIVE_ROLES.includes(role)) return 'ADMIN';
+  if (role === 'REGULAR' || role === 'ASSOCIATE') return 'REGULAR';
+  return 'GUEST';
+}

@@ -20,7 +20,6 @@ import {
 
 export function DashboardView({
   uniqueDatesCount,
-  gamesCount,
   fullMemberCount,
   associateAndGuestCount,
   recentDailyMeetings,
@@ -43,8 +42,8 @@ export function DashboardView({
 
   return (
     <div className="space-y-6">
-      {/* Top 4 KPI Metric Cards */}
-      <section aria-label="핵심 지표" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* Top 3 KPI Metric Cards */}
+      <section aria-label="핵심 지표" className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl p-5 shadow-poster flex items-center justify-between hover:border-avocado-olive transition-colors">
           <div>
             <div className="text-xs font-extrabold text-avocado-muted tracking-wide">
@@ -59,23 +58,6 @@ export function DashboardView({
           </div>
           <div className="w-12 h-12 rounded-2xl bg-avocado-sage-soft border border-avocado-sage flex items-center justify-center">
             <PosterDiceIcon className="w-7 h-7" />
-          </div>
-        </div>
-
-        <div className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl p-5 shadow-poster flex items-center justify-between hover:border-avocado-mustard transition-colors">
-          <div>
-            <div className="text-xs font-extrabold text-avocado-muted tracking-wide">
-              보유 보드게임
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="font-display text-3xl text-avocado-olive">
-                {gamesCount}
-              </span>
-              <span className="text-sm font-bold text-avocado-muted">종</span>
-            </div>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-avocado-mustard-soft border border-avocado-mustard/60 flex items-center justify-center text-[#8B6208]">
-            <Gamepad2 className="w-6 h-6" />
           </div>
         </div>
 

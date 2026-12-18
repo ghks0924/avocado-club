@@ -109,7 +109,6 @@ export default function App() {
           {club.activeTab === 'dashboard' && (
             <DashboardView
               uniqueDatesCount={club.uniqueDatesCount}
-              gamesCount={club.games.length}
               fullMemberCount={club.fullMemberCount}
               associateAndGuestCount={club.associateAndGuestCount}
               recentDailyMeetings={club.recentDailyMeetings}
