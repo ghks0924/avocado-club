@@ -92,6 +92,7 @@ export function useClubData() {
   // Navigation & UI state
   const [activeTab, setActiveTab] = useState('dashboard');
   const [gameSubTab, setGameSubTab] = useState('list');
+  const [syncMode, setSyncMode] = useState(() => (API_URL ? 'sheets' : 'local'));
   const [isLoading, setIsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
   const toastTimerRef = useRef(null);
@@ -185,7 +186,23 @@ export function useClubData() {
   }, []);
 
   const sendRemoteUpdate = useCallback(
-    (action, payload) => {
+    async (action, payload) => {
+      if (syncMode === 'turso') {
+        try {
+          const res = await fetch('/api/club', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action, ...payload }),
+          });
+          if (!res.ok) {
+            showToast('⚠️ Turso DB 저장 중 오류가 발생했습니다.');
+          }
+        } catch {
+          showToast('⚠️ Turso DB 연결이 지연되고 있습니다.');
+        }
+        return;
+      }
+
       if (!API_URL) return;
       fetch(API_URL, {
         method: 'POST',
@@ -198,60 +215,104 @@ export function useClubData() {
         showToast('⚠️ 서버 동기화 처리 지연');
       });
     },
-    [showToast]
+    [syncMode, showToast]
   );
 
-  // Initial remote sync
+  // Initial remote sync (Turso API 우선, 미설정 시 구글 Apps Script fallback)
   useEffect(() => {
-    if (!API_URL) return;
-    setIsLoading(true);
-    fetch(API_URL)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.players) {
-          setPlayers(data.players);
-          if (initialSession.userId) {
-            const matched = data.players.find(
-              (p) => p.id === initialSession.userId
-            );
-            if (matched) {
-              setAuthLevel(getAuthLevelForRole(matched.role));
-            }
+    let isCancelled = false;
+
+    const applyRemoteData = (data, mode) => {
+      if (isCancelled) return;
+      setSyncMode(mode);
+
+      if (data.players) {
+        setPlayers(data.players);
+        if (initialSession.userId) {
+          const matched = data.players.find(
+            (p) => p.id === initialSession.userId
+          );
+          if (matched) {
+            setAuthLevel(getAuthLevelForRole(matched.role));
           }
         }
-        if (data.games) setGames(data.games);
-        if (data.sessions) {
-          setSessions(
-            data.sessions.map((s) => ({
-              ...s,
-              date: formatDate(s.date),
-            }))
-          );
-        }
-        if (data.comments) {
-          const grouped = {};
-          data.comments.forEach((c) => {
-            const cleanDate = formatDate(c.date);
-            const cleanTimestamp = cleanRemoteTimestamp(c.timestamp);
-            if (!grouped[cleanDate]) {
-              grouped[cleanDate] = [];
-            }
-            grouped[cleanDate].push({
-              ...c,
-              date: cleanDate,
-              timestamp: cleanTimestamp,
-            });
+      }
+      if (data.games) setGames(data.games);
+      if (data.sessions) {
+        setSessions(
+          data.sessions.map((s) => ({
+            ...s,
+            date: formatDate(s.date),
+          }))
+        );
+      }
+      if (data.comments) {
+        const grouped = {};
+        data.comments.forEach((c) => {
+          const cleanDate = formatDate(c.date);
+          const cleanTimestamp = cleanRemoteTimestamp(c.timestamp);
+          if (!grouped[cleanDate]) {
+            grouped[cleanDate] = [];
+          }
+          grouped[cleanDate].push({
+            ...c,
+            date: cleanDate,
+            timestamp: cleanTimestamp,
           });
-          setComments(grouped);
+        });
+        setComments(grouped);
+      }
+    };
+
+    const loadInitialData = async () => {
+      setIsLoading(true);
+      try {
+        const tursoRes = await fetch('/api/club');
+        const contentType = tursoRes.headers.get('content-type') || '';
+        if (tursoRes.ok && contentType.includes('application/json')) {
+          const tursoData = await tursoRes.json();
+          if (tursoData?.mode === 'turso') {
+            applyRemoteData(tursoData, 'turso');
+            if (!isCancelled) {
+              setIsLoading(false);
+              showToast('⚡ Turso DB 동기화 완료!');
+            }
+            return;
+          }
         }
-        setIsLoading(false);
-        showToast('🚀 구글 스프레드시트 데이터 동기화 완료!');
-      })
-      .catch(() => {
-        setIsLoading(false);
-        showToast('⚠️ 원격 서버 데이터 동기화 실패');
-      });
-  }, [showToast]);
+      } catch {
+        // Fall through to legacy Google Sheets or local mode
+      }
+
+      if (!API_URL) {
+        if (!isCancelled) {
+          setSyncMode('local');
+          setIsLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const sheetsRes = await fetch(API_URL);
+        const sheetsData = await sheetsRes.json();
+        applyRemoteData(sheetsData, 'sheets');
+        if (!isCancelled) {
+          setIsLoading(false);
+          showToast('🚀 구글 스프레드시트 데이터 동기화 완료!');
+        }
+      } catch {
+        if (!isCancelled) {
+          setIsLoading(false);
+          showToast('⚠️ 원격 서버 데이터 동기화 실패');
+        }
+      }
+    };
+
+    loadInitialData();
+    return () => {
+      isCancelled = true;
+    };
+  }, [initialSession.userId, showToast]);
 
   // LocalStorage sync effects
   useEffect(() => {
@@ -313,18 +374,46 @@ export function useClubData() {
     });
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     const targetPlayer = players.find((p) => p.id === profileModal.selectedPlayerId);
     if (!targetPlayer) return;
 
-    const playerPassword = targetPlayer.password || '1234';
-    if (profileModal.passwordInput !== playerPassword) {
-      setProfileModal((prev) => ({
-        ...prev,
-        errorMsg: '❌ 비밀번호가 일치하지 않습니다.',
-      }));
-      return;
+    if (syncMode === 'turso') {
+      try {
+        const res = await fetch('/api/club', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'VERIFY_LOGIN',
+            playerId: profileModal.selectedPlayerId,
+            password: profileModal.passwordInput,
+          }),
+        });
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          setProfileModal((prev) => ({
+            ...prev,
+            errorMsg: result.error || '❌ 비밀번호가 일치하지 않습니다.',
+          }));
+          return;
+        }
+      } catch {
+        setProfileModal((prev) => ({
+          ...prev,
+          errorMsg: '⚠️ 서버 인증 확인 중 오류가 발생했습니다.',
+        }));
+        return;
+      }
+    } else {
+      const playerPassword = targetPlayer.password || '1234';
+      if (profileModal.passwordInput !== playerPassword) {
+        setProfileModal((prev) => ({
+          ...prev,
+          errorMsg: '❌ 비밀번호가 일치하지 않습니다.',
+        }));
+        return;
+      }
     }
 
     setCurrentUserId(profileModal.selectedPlayerId);
@@ -356,19 +445,10 @@ export function useClubData() {
     showToast('🔒 프로필 연동이 안전하게 해제되었습니다.');
   };
 
-  const handleUpdateMyPassword = (e) => {
+  const handleUpdateMyPassword = async (e) => {
     e.preventDefault();
     const targetPlayer = players.find((p) => p.id === currentUserId);
     if (!targetPlayer) return;
-
-    const currentRealPassword = targetPlayer.password || '1234';
-    if (pwChangeForm.currentPassword !== currentRealPassword) {
-      setPwChangeForm((prev) => ({
-        ...prev,
-        errorMsg: '❌ 현재 비밀번호가 올바르지 않습니다.',
-      }));
-      return;
-    }
 
     if (pwChangeForm.newPassword !== pwChangeForm.confirmPassword) {
       setPwChangeForm((prev) => ({
@@ -386,16 +466,54 @@ export function useClubData() {
       return;
     }
 
-    setPlayers(
-      players.map((p) =>
-        p.id === currentUserId ? { ...p, password: pwChangeForm.newPassword } : p
-      )
-    );
+    if (syncMode === 'turso') {
+      try {
+        const res = await fetch('/api/club', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'UPDATE_MEMBER_PASSWORD',
+            playerId: currentUserId,
+            currentPassword: pwChangeForm.currentPassword,
+            newPassword: pwChangeForm.newPassword,
+          }),
+        });
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          setPwChangeForm((prev) => ({
+            ...prev,
+            errorMsg: result.error || '❌ 현재 비밀번호가 올바르지 않습니다.',
+          }));
+          return;
+        }
+      } catch {
+        setPwChangeForm((prev) => ({
+          ...prev,
+          errorMsg: '⚠️ 비밀번호 변경 중 네트워크 오류가 발생했습니다.',
+        }));
+        return;
+      }
+    } else {
+      const currentRealPassword = targetPlayer.password || '1234';
+      if (pwChangeForm.currentPassword !== currentRealPassword) {
+        setPwChangeForm((prev) => ({
+          ...prev,
+          errorMsg: '❌ 현재 비밀번호가 올바르지 않습니다.',
+        }));
+        return;
+      }
 
-    sendRemoteUpdate('UPDATE_MEMBER_PASSWORD', {
-      playerId: currentUserId,
-      newPassword: pwChangeForm.newPassword,
-    });
+      setPlayers(
+        players.map((p) =>
+          p.id === currentUserId ? { ...p, password: pwChangeForm.newPassword } : p
+        )
+      );
+
+      sendRemoteUpdate('UPDATE_MEMBER_PASSWORD', {
+        playerId: currentUserId,
+        newPassword: pwChangeForm.newPassword,
+      });
+    }
 
     setPwChangeForm({
       currentPassword: '',
@@ -780,7 +898,8 @@ export function useClubData() {
     authLevel,
     currentUserId,
     currentUser,
-    isRemoteConnected: Boolean(API_URL),
+    syncMode,
+    isRemoteConnected: syncMode !== 'local',
 
     // Derived Stats
     leaderboardData,

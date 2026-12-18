@@ -1,0 +1,519 @@
+import { createClient } from '@libsql/client';
+import { DEFAULT_GAMES } from '../src/constants/defaultGames.js';
+import { formatDate, cleanRemoteTimestamp } from '../src/utils/dateUtils.js';
+
+let cachedClient = null;
+let initPromise = null;
+
+function getClient() {
+  const url = process.env.TURSO_DATABASE_URL?.trim();
+  const authToken = process.env.TURSO_AUTH_TOKEN?.trim();
+  if (!url || !authToken) return null;
+
+  if (!cachedClient) {
+    cachedClient = createClient({ url, authToken });
+  }
+  return cachedClient;
+}
+
+function getLegacySheetsUrl() {
+  const raw =
+    process.env.GOOGLE_APPS_SCRIPT_URL ||
+    process.env.VITE_API_URL ||
+    '';
+  const trimmed = raw.trim();
+  return trimmed && !trimmed.includes('%%API_URL%%') ? trimmed : '';
+}
+
+async function seedFromLegacyOrDefaults(client) {
+  const [playersCountRes, gamesCountRes, sessionsCountRes] = await client.batch(
+    [
+      'SELECT COUNT(*) AS cnt FROM players',
+      'SELECT COUNT(*) AS cnt FROM games',
+      'SELECT COUNT(*) AS cnt FROM sessions',
+    ],
+    'read'
+  );
+
+  const playerCount = Number(playersCountRes.rows[0]?.cnt || 0);
+  const gameCount = Number(gamesCountRes.rows[0]?.cnt || 0);
+  const sessionCount = Number(sessionsCountRes.rows[0]?.cnt || 0);
+
+  let migratedFromSheets = false;
+  const legacyUrl = getLegacySheetsUrl();
+
+  if (playerCount === 0 && sessionCount === 0 && legacyUrl) {
+    try {
+      const response = await fetch(legacyUrl, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const stmts = [];
+
+        if (Array.isArray(data.players)) {
+          data.players.forEach((p) => {
+            if (!p?.id || !p?.name) return;
+            stmts.push({
+              sql: `INSERT OR IGNORE INTO players (id, name, role, join_date, password)
+                    VALUES (?, ?, ?, ?, ?)`,
+              args: [
+                String(p.id),
+                String(p.name),
+                String(p.role || (p.isGuest ? 'GUEST' : 'REGULAR')),
+                formatDate(p.joinDate) || '',
+                String(p.password || '1234'),
+              ],
+            });
+          });
+        }
+
+        const gamesToInsert =
+          Array.isArray(data.games) && data.games.length > 0
+            ? data.games
+            : gameCount === 0
+            ? DEFAULT_GAMES
+            : [];
+
+        gamesToInsert.forEach((g, idx) => {
+          if (!g?.id || !g?.name) return;
+          stmts.push({
+            sql: `INSERT OR IGNORE INTO games
+                  (id, name, genre, desc, players_range, best_players, owner, note, sort_order)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            args: [
+              String(g.id),
+              String(g.name),
+              String(g.genre || '전략'),
+              String(g.desc || ''),
+              String(g.playersRange || '미지정'),
+              String(g.bestPlayers || '미지정'),
+              String(g.owner || '동아리'),
+              String(g.note || ''),
+              idx,
+            ],
+          });
+        });
+
+        if (Array.isArray(data.sessions)) {
+          data.sessions.forEach((s) => {
+            if (!s?.id) return;
+            stmts.push({
+              sql: `INSERT OR IGNORE INTO sessions (id, date, game_id, players_json)
+                    VALUES (?, ?, ?, ?)`,
+              args: [
+                String(s.id),
+                formatDate(s.date) || '',
+                String(s.gameId || ''),
+                JSON.stringify(Array.isArray(s.players) ? s.players : []),
+              ],
+            });
+          });
+        }
+
+        if (Array.isArray(data.comments)) {
+          data.comments.forEach((c) => {
+            if (!c?.id) return;
+            stmts.push({
+              sql: `INSERT OR IGNORE INTO comments (id, date, player_id, text, timestamp)
+                    VALUES (?, ?, ?, ?, ?)`,
+              args: [
+                String(c.id),
+                formatDate(c.date) || '',
+                String(c.playerId || ''),
+                String(c.text || ''),
+                cleanRemoteTimestamp(c.timestamp),
+              ],
+            });
+          });
+        }
+
+        if (stmts.length > 0) {
+          await client.batch(stmts, 'write');
+        }
+        migratedFromSheets = true;
+      }
+    } catch {
+      // Fall back to default games if legacy sheet fetch fails
+    }
+  }
+
+  if (!migratedFromSheets && gameCount === 0) {
+    const defaultGameStmts = DEFAULT_GAMES.map((g, idx) => ({
+      sql: `INSERT OR IGNORE INTO games
+            (id, name, genre, desc, players_range, best_players, owner, note, sort_order)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        g.id,
+        g.name,
+        g.genre || '전략',
+        g.desc || '',
+        g.playersRange || '미지정',
+        g.bestPlayers || '미지정',
+        g.owner || '동아리',
+        g.note || '',
+        idx,
+      ],
+    }));
+    await client.batch(defaultGameStmts, 'write');
+  }
+}
+
+async function ensureSchema(client) {
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    await client.batch(
+      [
+        `CREATE TABLE IF NOT EXISTS players (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'REGULAR',
+          join_date TEXT DEFAULT '',
+          password TEXT NOT NULL DEFAULT '1234',
+          created_at INTEGER DEFAULT (unixepoch())
+        )`,
+        `CREATE TABLE IF NOT EXISTS games (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          genre TEXT DEFAULT '전략',
+          desc TEXT DEFAULT '',
+          players_range TEXT DEFAULT '미지정',
+          best_players TEXT DEFAULT '미지정',
+          owner TEXT DEFAULT '동아리',
+          note TEXT DEFAULT '',
+          sort_order INTEGER DEFAULT 0
+        )`,
+        `CREATE TABLE IF NOT EXISTS sessions (
+          id TEXT PRIMARY KEY,
+          date TEXT NOT NULL,
+          game_id TEXT NOT NULL,
+          players_json TEXT NOT NULL
+        )`,
+        `CREATE TABLE IF NOT EXISTS comments (
+          id TEXT PRIMARY KEY,
+          date TEXT NOT NULL,
+          player_id TEXT NOT NULL,
+          text TEXT NOT NULL,
+          timestamp TEXT DEFAULT ''
+        )`,
+        `CREATE TABLE IF NOT EXISTS app_meta (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        )`,
+      ],
+      'write'
+    );
+
+    const metaRes = await client.execute({
+      sql: 'SELECT value FROM app_meta WHERE key = ?',
+      args: ['initialized_v1'],
+    });
+
+    if (metaRes.rows.length === 0) {
+      await seedFromLegacyOrDefaults(client);
+      await client.execute({
+        sql: 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)',
+        args: ['initialized_v1', new Date().toISOString()],
+      });
+    }
+  })().catch((err) => {
+    initPromise = null;
+    throw err;
+  });
+
+  return initPromise;
+}
+
+async function handleGet(client, res) {
+  const [playersRes, gamesRes, sessionsRes, commentsRes] = await client.batch(
+    [
+      'SELECT id, name, role, join_date FROM players ORDER BY created_at ASC, rowid ASC',
+      'SELECT id, name, genre, desc, players_range, best_players, owner, note FROM games ORDER BY sort_order ASC, rowid ASC',
+      'SELECT id, date, game_id, players_json FROM sessions ORDER BY date DESC, rowid DESC',
+      'SELECT id, date, player_id, text, timestamp FROM comments ORDER BY rowid ASC',
+    ],
+    'read'
+  );
+
+  const players = playersRes.rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    role: r.role || 'REGULAR',
+    joinDate: r.join_date || '',
+  }));
+
+  const games = gamesRes.rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    genre: r.genre || '전략',
+    desc: r.desc || '',
+    playersRange: r.players_range || '미지정',
+    bestPlayers: r.best_players || '미지정',
+    owner: r.owner || '동아리',
+    note: r.note || '',
+  }));
+
+  const sessions = sessionsRes.rows.map((r) => {
+    let parsedPlayers = [];
+    try {
+      parsedPlayers = JSON.parse(r.players_json || '[]');
+    } catch {
+      parsedPlayers = [];
+    }
+    return {
+      id: r.id,
+      date: formatDate(r.date),
+      gameId: r.game_id,
+      players: parsedPlayers,
+    };
+  });
+
+  const comments = commentsRes.rows.map((r) => ({
+    id: r.id,
+    date: formatDate(r.date),
+    playerId: r.player_id,
+    text: r.text,
+    timestamp: cleanRemoteTimestamp(r.timestamp),
+  }));
+
+  return res.status(200).json({
+    mode: 'turso',
+    players,
+    games,
+    sessions,
+    comments,
+  });
+}
+
+async function handlePost(client, req, res) {
+  const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+  const { action } = body;
+
+  switch (action) {
+    case 'VERIFY_LOGIN': {
+      const { playerId, password } = body;
+      const found = await client.execute({
+        sql: 'SELECT id, name, role, password FROM players WHERE id = ?',
+        args: [String(playerId || '')],
+      });
+      if (found.rows.length === 0) {
+        return res.status(404).json({ success: false, error: '❌ 존재하지 않는 회원입니다.' });
+      }
+      const user = found.rows[0];
+      const realPassword = String(user.password || '1234');
+      if (String(password || '') !== realPassword) {
+        return res.status(401).json({ success: false, error: '❌ 비밀번호가 일치하지 않습니다.' });
+      }
+      return res.status(200).json({
+        success: true,
+        player: { id: user.id, name: user.name, role: user.role },
+      });
+    }
+
+    case 'UPDATE_MEMBER_PASSWORD': {
+      const { playerId, currentPassword, newPassword } = body;
+      if (!playerId || !String(newPassword || '').trim()) {
+        return res.status(400).json({ success: false, error: '❌ 올바른 비밀번호를 입력해 주세요.' });
+      }
+      const found = await client.execute({
+        sql: 'SELECT password FROM players WHERE id = ?',
+        args: [String(playerId)],
+      });
+      if (found.rows.length === 0) {
+        return res.status(404).json({ success: false, error: '❌ 회원을 찾을 수 없습니다.' });
+      }
+      if (currentPassword !== undefined) {
+        const realPassword = String(found.rows[0].password || '1234');
+        if (String(currentPassword) !== realPassword) {
+          return res.status(401).json({ success: false, error: '❌ 현재 비밀번호가 올바르지 않습니다.' });
+        }
+      }
+      await client.execute({
+        sql: 'UPDATE players SET password = ? WHERE id = ?',
+        args: [String(newPassword), String(playerId)],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'ADD_PLAYER': {
+      const p = body.player;
+      if (!p?.id || !p?.name) {
+        return res.status(400).json({ success: false, error: 'Invalid player payload' });
+      }
+      await client.execute({
+        sql: `INSERT OR REPLACE INTO players (id, name, role, join_date, password)
+              VALUES (?, ?, ?, ?, ?)`,
+        args: [
+          String(p.id),
+          String(p.name),
+          String(p.role || 'REGULAR'),
+          formatDate(p.joinDate) || '',
+          String(p.password || '1234'),
+        ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'EDIT_PLAYER_ROLE': {
+      await client.execute({
+        sql: 'UPDATE players SET role = ? WHERE id = ?',
+        args: [String(body.role || 'REGULAR'), String(body.playerId || '')],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'DELETE_PLAYER': {
+      await client.execute({
+        sql: 'DELETE FROM players WHERE id = ?',
+        args: [String(body.playerId || '')],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'ADD_GAME': {
+      const g = body.game;
+      if (!g?.id || !g?.name) {
+        return res.status(400).json({ success: false, error: 'Invalid game payload' });
+      }
+      await client.execute({
+        sql: `INSERT OR REPLACE INTO games
+              (id, name, genre, desc, players_range, best_players, owner, note, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(sort_order) + 1 FROM games), 0))`,
+        args: [
+          String(g.id),
+          String(g.name),
+          String(g.genre || '전략'),
+          String(g.desc || ''),
+          String(g.playersRange || '미지정'),
+          String(g.bestPlayers || '미지정'),
+          String(g.owner || '동아리'),
+          String(g.note || ''),
+        ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'UPDATE_GAME': {
+      const g = body.game;
+      if (!g?.id || !g?.name) {
+        return res.status(400).json({ success: false, error: 'Invalid game payload' });
+      }
+      await client.execute({
+        sql: `UPDATE games
+              SET name = ?, genre = ?, desc = ?, players_range = ?, best_players = ?, owner = ?, note = ?
+              WHERE id = ?`,
+        args: [
+          String(g.name),
+          String(g.genre || '전략'),
+          String(g.desc || ''),
+          String(g.playersRange || '미지정'),
+          String(g.bestPlayers || '미지정'),
+          String(g.owner || '동아리'),
+          String(g.note || ''),
+          String(g.id),
+        ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'DELETE_GAME': {
+      await client.execute({
+        sql: 'DELETE FROM games WHERE id = ?',
+        args: [String(body.gameId || '')],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'ADD_SESSION': {
+      const s = body.session;
+      if (!s?.id) {
+        return res.status(400).json({ success: false, error: 'Invalid session payload' });
+      }
+      await client.execute({
+        sql: `INSERT OR REPLACE INTO sessions (id, date, game_id, players_json)
+              VALUES (?, ?, ?, ?)`,
+        args: [
+          String(s.id),
+          formatDate(s.date) || '',
+          String(s.gameId || ''),
+          JSON.stringify(Array.isArray(s.players) ? s.players : []),
+        ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'DELETE_DAILY_SESSIONS': {
+      const cleanDate = formatDate(body.date);
+      await client.execute({
+        sql: 'DELETE FROM sessions WHERE date = ?',
+        args: [cleanDate],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'ADD_COMMENT': {
+      const c = body.comment;
+      if (!c?.id) {
+        return res.status(400).json({ success: false, error: 'Invalid comment payload' });
+      }
+      await client.execute({
+        sql: `INSERT OR REPLACE INTO comments (id, date, player_id, text, timestamp)
+              VALUES (?, ?, ?, ?, ?)`,
+        args: [
+          String(c.id),
+          formatDate(body.date) || '',
+          String(c.playerId || ''),
+          String(c.text || ''),
+          cleanRemoteTimestamp(c.timestamp),
+        ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'DELETE_COMMENT': {
+      await client.execute({
+        sql: 'DELETE FROM comments WHERE id = ?',
+        args: [String(body.commentId || '')],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    default:
+      return res.status(400).json({ success: false, error: `Unknown action: ${action}` });
+  }
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  const client = getClient();
+  if (!client) {
+    return res.status(503).json({
+      success: false,
+      error: 'TURSO_NOT_CONFIGURED',
+    });
+  }
+
+  try {
+    await ensureSchema(client);
+
+    if (req.method === 'GET') {
+      return await handleGet(client, res);
+    }
+    if (req.method === 'POST') {
+      return await handlePost(client, req, res);
+    }
+
+    return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      error: err?.message || 'Internal Server Error',
+    });
+  }
+}

@@ -11,7 +11,7 @@ export function LoadingOverlay({ isLoading }) {
         <div className="flex items-center gap-2">
           <div className="animate-spin rounded-full h-4 w-4 border-2 border-avocado-olive border-t-transparent" />
           <span className="text-sm font-bold text-avocado-ink">
-            구글 시트 데이터 동기화 중...
+            데이터베이스 동기화 중...
           </span>
         </div>
       </div>
