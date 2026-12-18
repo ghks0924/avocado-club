@@ -7,6 +7,7 @@ import {
   Gamepad2,
   History,
   KeyRound,
+  Megaphone,
   Cloud,
   HardDrive,
   UserCheck,
@@ -18,6 +19,7 @@ import { ROLES } from '../../constants/roles';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: '대시보드', desc: '모임 현황 요약', icon: LayoutDashboard },
+  { id: 'board', label: '게시판', desc: '공지사항 및 운영규칙', icon: Megaphone },
   { id: 'record', label: '점수 입력', desc: '경기 결과 등록', icon: PenSquare },
   { id: 'hof', label: '명예의 전당', desc: '종합 랭킹 보드', icon: Trophy },
   { id: 'players', label: '회원 관리', desc: '부원 명단 및 등급', icon: Users },

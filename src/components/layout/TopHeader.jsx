@@ -5,7 +5,11 @@ import { ROLES } from '../../constants/roles';
 const TAB_TITLES = {
   dashboard: {
     title: '동아리 대시보드',
-    subtitle: '최근 모임 순위와 아보카도 랭킹 현황을 한눈에 확인하세요.',
+    subtitle: '공지사항, 다음 모임 일정, 최근 모임과 시즌 티어 현황을 확인하세요.',
+  },
+  board: {
+    title: '공지 · 운영규칙 게시판',
+    subtitle: '동아리 공지사항과 랭킹·모임 운영규칙을 기록하고 공유합니다.',
   },
   record: {
     title: '경기 점수 입력',
