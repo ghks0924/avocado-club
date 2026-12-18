@@ -1,7 +1,38 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { API_URL } from '../config';
 import { DEFAULT_GAMES } from '../constants/defaultGames';
+import {
+  EXECUTIVE_ROLES,
+  UNIQUE_ROLE_LABELS,
+  getAuthLevelForRole,
+} from '../constants/roles';
 import { STORAGE_KEYS } from '../constants/storageKeys';
+
+const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+
+function readInitialAuthSession() {
+  const savedUserId = localStorage.getItem(STORAGE_KEYS.CURRENT_USER_ID) || '';
+  const savedAuthLevel = localStorage.getItem(STORAGE_KEYS.AUTH_LEVEL) || 'GUEST';
+  const rawExpiresAt = localStorage.getItem(STORAGE_KEYS.AUTH_EXPIRES_AT);
+
+  if (!savedUserId) {
+    return { userId: '', authLevel: 'GUEST' };
+  }
+
+  if (rawExpiresAt) {
+    const expiresAt = Number(rawExpiresAt);
+    if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+      localStorage.removeItem(STORAGE_KEYS.CURRENT_USER_ID);
+      localStorage.removeItem(STORAGE_KEYS.AUTH_LEVEL);
+      localStorage.removeItem(STORAGE_KEYS.AUTH_EXPIRES_AT);
+      return { userId: '', authLevel: 'GUEST' };
+    }
+  } else {
+    localStorage.setItem(STORAGE_KEYS.AUTH_EXPIRES_AT, String(Date.now() + ONE_YEAR_MS));
+  }
+
+  return { userId: savedUserId, authLevel: savedAuthLevel };
+}
 import { formatDate, cleanRemoteTimestamp } from '../utils/dateUtils';
 import { getLeaderboard, getRecentDailyMeetings } from '../utils/statsUtils';
 
@@ -54,12 +85,9 @@ export function useClubData() {
     return normalized;
   });
 
-  const [authLevel, setAuthLevel] = useState(
-    () => localStorage.getItem(STORAGE_KEYS.AUTH_LEVEL) || 'GUEST'
-  );
-  const [currentUserId, setCurrentUserId] = useState(
-    () => localStorage.getItem(STORAGE_KEYS.CURRENT_USER_ID) || ''
-  );
+  const initialSession = useMemo(() => readInitialAuthSession(), []);
+  const [authLevel, setAuthLevel] = useState(initialSession.authLevel);
+  const [currentUserId, setCurrentUserId] = useState(initialSession.userId);
 
   // Navigation & UI state
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -180,7 +208,17 @@ export function useClubData() {
     fetch(API_URL)
       .then((res) => res.json())
       .then((data) => {
-        if (data.players) setPlayers(data.players);
+        if (data.players) {
+          setPlayers(data.players);
+          if (initialSession.userId) {
+            const matched = data.players.find(
+              (p) => p.id === initialSession.userId
+            );
+            if (matched) {
+              setAuthLevel(getAuthLevelForRole(matched.role));
+            }
+          }
+        }
         if (data.games) setGames(data.games);
         if (data.sessions) {
           setSessions(
@@ -290,14 +328,11 @@ export function useClubData() {
     }
 
     setCurrentUserId(profileModal.selectedPlayerId);
-
-    if (targetPlayer.role === 'PRESIDENT' || targetPlayer.role === 'TREASURER') {
-      setAuthLevel('ADMIN');
-    } else if (targetPlayer.role === 'REGULAR' || targetPlayer.role === 'ASSOCIATE') {
-      setAuthLevel('REGULAR');
-    } else {
-      setAuthLevel('GUEST');
-    }
+    setAuthLevel(getAuthLevelForRole(targetPlayer.role));
+    localStorage.setItem(
+      STORAGE_KEYS.AUTH_EXPIRES_AT,
+      String(Date.now() + ONE_YEAR_MS)
+    );
 
     setProfileModal({
       isOpen: false,
@@ -305,12 +340,13 @@ export function useClubData() {
       passwordInput: '',
       errorMsg: '',
     });
-    showToast(`👤 '${targetPlayer.name}' 님으로 기기 연동 완료!`);
+    showToast(`👤 '${targetPlayer.name}' 님으로 기기 연동 완료! (1년간 유지)`);
   };
 
   const handleLogoutProfile = () => {
     setCurrentUserId('');
     setAuthLevel('GUEST');
+    localStorage.removeItem(STORAGE_KEYS.AUTH_EXPIRES_AT);
     setProfileModal({
       isOpen: false,
       selectedPlayerId: '',
@@ -380,18 +416,9 @@ export function useClubData() {
     }
     if (!newPlayerName.trim()) return;
 
-    if (
-      newPlayerRole === 'PRESIDENT' &&
-      players.some((p) => p.role === 'PRESIDENT')
-    ) {
-      showToast('⚠️ 회장은 동아리에 1명만 등록될 수 있습니다.');
-      return;
-    }
-    if (
-      newPlayerRole === 'TREASURER' &&
-      players.some((p) => p.role === 'TREASURER')
-    ) {
-      showToast('⚠️ 총무는 동아리에 1명만 등록될 수 있습니다.');
+    const uniqueLabel = UNIQUE_ROLE_LABELS[newPlayerRole];
+    if (uniqueLabel && players.some((p) => p.role === newPlayerRole)) {
+      showToast(`⚠️ ${uniqueLabel}은 동아리에 1명만 등록될 수 있습니다.`);
       return;
     }
 
@@ -424,18 +451,12 @@ export function useClubData() {
     const targetId = editRoleModal.player.id;
     const nextRole = editRoleModal.selectedRole;
 
+    const uniqueLabel = UNIQUE_ROLE_LABELS[nextRole];
     if (
-      nextRole === 'PRESIDENT' &&
-      players.some((p) => p.role === 'PRESIDENT' && p.id !== targetId)
+      uniqueLabel &&
+      players.some((p) => p.role === nextRole && p.id !== targetId)
     ) {
-      showToast('⚠️ 회장은 동아리에 1명만 등록될 수 있습니다.');
-      return;
-    }
-    if (
-      nextRole === 'TREASURER' &&
-      players.some((p) => p.role === 'TREASURER' && p.id !== targetId)
-    ) {
-      showToast('⚠️ 총무는 동아리에 1명만 등록될 수 있습니다.');
+      showToast(`⚠️ ${uniqueLabel}은 동아리에 1명만 등록될 수 있습니다.`);
       return;
     }
 
@@ -444,13 +465,7 @@ export function useClubData() {
     );
 
     if (currentUserId === targetId) {
-      if (nextRole === 'PRESIDENT' || nextRole === 'TREASURER') {
-        setAuthLevel('ADMIN');
-      } else if (nextRole === 'REGULAR' || nextRole === 'ASSOCIATE') {
-        setAuthLevel('REGULAR');
-      } else {
-        setAuthLevel('GUEST');
-      }
+      setAuthLevel(getAuthLevelForRole(nextRole));
     }
 
     sendRemoteUpdate('UPDATE_PLAYER_ROLE', {
@@ -739,9 +754,7 @@ export function useClubData() {
   const guestCount = players.filter((p) => p.role === 'GUEST').length;
   const regularCount = players.filter((p) => p.role === 'REGULAR').length;
   const associateCount = players.filter((p) => p.role === 'ASSOCIATE').length;
-  const presidentCount = players.filter((p) => p.role === 'PRESIDENT').length;
-  const treasurerCount = players.filter((p) => p.role === 'TREASURER').length;
-  const staffCount = presidentCount + treasurerCount;
+  const staffCount = players.filter((p) => EXECUTIVE_ROLES.includes(p.role)).length;
   const fullMemberCount = regularCount + associateCount + staffCount;
   const associateAndGuestCount = associateCount + guestCount;
   const uniqueDatesCount = new Set(sessions.map((s) => formatDate(s.date))).size;
@@ -749,9 +762,7 @@ export function useClubData() {
   const filteredPlayers = players.filter((p) => {
     if (memberFilter === 'ALL') return true;
     if (memberFilter === 'REGULAR') {
-      return (
-        p.role === 'REGULAR' || p.role === 'PRESIDENT' || p.role === 'TREASURER'
-      );
+      return p.role === 'REGULAR' || EXECUTIVE_ROLES.includes(p.role);
     }
     if (memberFilter === 'ASSOCIATE') return p.role === 'ASSOCIATE';
     if (memberFilter === 'GUEST') return p.role === 'GUEST';

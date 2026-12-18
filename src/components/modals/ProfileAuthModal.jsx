@@ -25,7 +25,7 @@ export function ProfileAuthModal({
       title="내 프로필 기기 연동"
     >
       <p className="text-sm text-avocado-muted mb-5 leading-relaxed font-medium">
-        목록에서 본인의 이름을 선택하고 개인 비밀번호를 입력해 주세요. 사칭 방지를 위해 비밀번호 검증을 진행합니다.
+        목록에서 본인의 이름을 선택하고 개인 비밀번호를 입력해 주세요. 한 번 인증하면 이 브라우저에서 <strong className="text-avocado-olive">1년간 로그인이 유지</strong>됩니다.
       </p>
 
       <form onSubmit={onSaveProfile} className="space-y-4">
