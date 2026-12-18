@@ -113,6 +113,8 @@ export default function App() {
               associateAndGuestCount={club.associateAndGuestCount}
               recentDailyMeetings={club.recentDailyMeetings}
               leaderboardData={club.leaderboardData}
+              currentSeasonKey={club.currentSeasonKey}
+              currentSeasonTierMap={club.currentSeasonTierMap}
               players={club.players}
               comments={club.comments}
               activeCommentDate={club.activeCommentDate}
