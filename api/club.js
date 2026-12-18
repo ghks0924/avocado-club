@@ -1,4 +1,4 @@
-import { createClient } from '@libsql/client';
+import { createClient } from '@libsql/client/http';
 import { DEFAULT_GAMES } from '../src/constants/defaultGames.js';
 import { formatDate, cleanRemoteTimestamp } from '../src/utils/dateUtils.js';
 
