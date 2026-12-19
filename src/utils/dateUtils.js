@@ -45,6 +45,16 @@ export function cleanRemoteTimestamp(rawTimestamp) {
 }
 
 /**
+ * 로컬 시간대 기준 오늘 날짜를 YYYY-MM-DD 문자열로 반환합니다.
+ */
+export function getTodayDateString(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
  * YYYY-MM-DD 모임 날짜 기준 오늘과의 D-Day 정보를 계산합니다.
  */
 export function getMeetingDDayInfo(dateStr) {

@@ -1,4 +1,4 @@
-import { formatDate } from './dateUtils.js';
+import { formatDate, getTodayDateString } from './dateUtils.js';
 
 export function getRecentDailyMeetings(sessions, games) {
   const dailyGroups = {};
@@ -61,7 +61,31 @@ export function getRecentDailyMeetings(sessions, games) {
         promotionWeeks: Array.from(group.promotionWeeks).sort((a, b) => a - b),
       };
     })
-    .sort((a, b) => new Date(b.date) - new Date(a.date));
+    .sort((a, b) => {
+      const dateA = formatDate(a.date);
+      const dateB = formatDate(b.date);
+      if (!dateA && !dateB) return 0;
+      if (!dateA) return 1;
+      if (!dateB) return -1;
+      return dateB.localeCompare(dateA);
+    });
+}
+
+/**
+ * 오늘(포함) 이전 모임 중 가장 최근 모임 1건을 반환합니다.
+ */
+export function getLatestMeetingUpToToday(
+  dailyMeetings = [],
+  todayStr = getTodayDateString()
+) {
+  const candidates = dailyMeetings
+    .map((m) => ({ meeting: m, normalizedDate: formatDate(m?.date) }))
+    .filter(
+      ({ normalizedDate }) => normalizedDate && normalizedDate <= todayStr
+    )
+    .sort((a, b) => b.normalizedDate.localeCompare(a.normalizedDate));
+
+  return candidates[0]?.meeting || null;
 }
 
 export function getLeaderboard(players, sessions) {
