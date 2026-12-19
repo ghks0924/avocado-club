@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Check, Lock, Save, Users, Trophy } from 'lucide-react';
-import { ROLES } from '../constants/roles';
+import { ROLES, sortPlayersByRole } from '../constants/roles';
 
 export function RecordView({
   authLevel,
@@ -28,6 +28,16 @@ export function RecordView({
   onRequireAuthToast,
 }) {
   const currentGame = games.find((g) => g.id === selectedGameId);
+  const sortedPlayers = useMemo(() => sortPlayersByRole(players), [players]);
+  const orderedSelectedPlayers = useMemo(
+    () =>
+      sortPlayersByRole(
+        selectedPlayers
+          .map((pId) => players.find((player) => player.id === pId))
+          .filter(Boolean)
+      ),
+    [selectedPlayers, players]
+  );
 
   return (
     <div className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl shadow-poster overflow-hidden">
@@ -218,7 +228,7 @@ export function RecordView({
               </div>
 
               <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
-                {players.map((p) => {
+                {sortedPlayers.map((p) => {
                   const isSelected = selectedPlayers.includes(p.id);
                   return (
                     <button
@@ -315,8 +325,8 @@ export function RecordView({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {selectedPlayers.map((pId) => {
-                      const p = players.find((player) => player.id === pId);
+                    {orderedSelectedPlayers.map((p) => {
+                      const pId = p.id;
                       const currentRoundScore =
                         roundScores[activeRound]?.[pId] ?? '';
                       return (
@@ -326,13 +336,11 @@ export function RecordView({
                         >
                           <div className="min-w-0 pr-2">
                             <div className="font-bold text-sm text-avocado-ink truncate">
-                              {p?.name}
+                              {p.name}
                             </div>
-                            {p && (
-                              <div className="text-[11px] text-avocado-muted font-semibold">
-                                {ROLES[p.role]?.emojiLabel}
-                              </div>
-                            )}
+                            <div className="text-[11px] text-avocado-muted font-semibold">
+                              {ROLES[p.role]?.emojiLabel}
+                            </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <input
@@ -384,13 +392,13 @@ export function RecordView({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-avocado-sage/50 text-sm">
-                      {selectedPlayers.map((pId) => {
-                        const p = players.find((player) => player.id === pId);
+                      {orderedSelectedPlayers.map((p) => {
+                        const pId = p.id;
                         let totalSum = 0;
                         return (
                           <tr key={pId} className="hover:bg-avocado-paper/40">
                             <td className="py-2.5 px-3 font-bold text-avocado-ink">
-                              {p?.name}
+                              {p.name}
                             </td>
                             {[...Array(playCount)].map((_, rIdx) => {
                               const score = roundScores[rIdx]?.[pId] || 0;

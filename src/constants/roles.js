@@ -59,3 +59,24 @@ export function getAuthLevelForRole(role) {
   if (role === 'REGULAR' || role === 'ASSOCIATE') return 'REGULAR';
   return 'GUEST';
 }
+
+export const ROLE_SORT_ORDER = {
+  PRESIDENT: 0,
+  TREASURER: 1,
+  CHIEF_OF_STAFF: 2,
+  REGULAR: 3,
+  ASSOCIATE: 4,
+  GUEST: 5,
+};
+
+/**
+ * 직급 순(회장 → 총무 → 비서실장 → 정회원 → 준회원 → 게스트)으로 회원 목록을 정렬합니다.
+ */
+export function sortPlayersByRole(players = []) {
+  return [...players].sort((a, b) => {
+    const orderA = ROLE_SORT_ORDER[a?.role] ?? 99;
+    const orderB = ROLE_SORT_ORDER[b?.role] ?? 99;
+    if (orderA !== orderB) return orderA - orderB;
+    return (a?.name || '').localeCompare(b?.name || '', 'ko');
+  });
+}
