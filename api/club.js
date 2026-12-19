@@ -220,8 +220,18 @@ async function ensureSchema(client) {
           location TEXT DEFAULT '',
           games_note TEXT DEFAULT '',
           memo TEXT DEFAULT '',
+          attendees_json TEXT DEFAULT '[]',
           updated_by TEXT DEFAULT '',
           updated_at TEXT DEFAULT ''
+        )`,
+        `CREATE TABLE IF NOT EXISTS meeting_polls (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          options_json TEXT NOT NULL,
+          votes_json TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'OPEN',
+          created_by TEXT DEFAULT '',
+          created_at TEXT DEFAULT ''
         )`,
       ],
       'write'
@@ -231,6 +241,16 @@ async function ensureSchema(client) {
     const hasTierCol = colsRes.rows.some((r) => r.name === 'tier');
     if (!hasTierCol) {
       await client.execute("ALTER TABLE players ADD COLUMN tier TEXT DEFAULT ''");
+    }
+
+    const nmColsRes = await client.execute('PRAGMA table_info(next_meeting)');
+    const hasAttendeesCol = nmColsRes.rows.some(
+      (r) => r.name === 'attendees_json'
+    );
+    if (!hasAttendeesCol) {
+      await client.execute(
+        "ALTER TABLE next_meeting ADD COLUMN attendees_json TEXT DEFAULT '[]'"
+      );
     }
 
     const metaRes = await client.execute({
@@ -254,18 +274,26 @@ async function ensureSchema(client) {
 }
 
 async function handleGet(client, res) {
-  const [playersRes, gamesRes, sessionsRes, commentsRes, noticesRes, nextMeetingRes] =
-    await client.batch(
-      [
-        'SELECT id, name, role, join_date, tier FROM players ORDER BY created_at ASC, rowid ASC',
-        'SELECT id, name, genre, desc, players_range, best_players, owner, note FROM games ORDER BY sort_order ASC, rowid ASC',
-        'SELECT id, date, game_id, players_json FROM sessions ORDER BY date DESC, rowid DESC',
-        'SELECT id, date, player_id, text, timestamp FROM comments ORDER BY rowid ASC',
-        'SELECT id, category, title, content, author_id, author_name, is_pinned, created_at, updated_at FROM notices ORDER BY is_pinned DESC, created_at DESC, rowid DESC',
-        "SELECT date, time, location, games_note, memo, updated_by, updated_at FROM next_meeting WHERE id = 'upcoming'",
-      ],
-      'read'
-    );
+  const [
+    playersRes,
+    gamesRes,
+    sessionsRes,
+    commentsRes,
+    noticesRes,
+    nextMeetingRes,
+    pollRes,
+  ] = await client.batch(
+    [
+      'SELECT id, name, role, join_date, tier FROM players ORDER BY created_at ASC, rowid ASC',
+      'SELECT id, name, genre, desc, players_range, best_players, owner, note FROM games ORDER BY sort_order ASC, rowid ASC',
+      'SELECT id, date, game_id, players_json FROM sessions ORDER BY date DESC, rowid DESC',
+      'SELECT id, date, player_id, text, timestamp FROM comments ORDER BY rowid ASC',
+      'SELECT id, category, title, content, author_id, author_name, is_pinned, created_at, updated_at FROM notices ORDER BY is_pinned DESC, created_at DESC, rowid DESC',
+      "SELECT date, time, location, games_note, memo, attendees_json, updated_by, updated_at FROM next_meeting WHERE id = 'upcoming'",
+      'SELECT id, title, options_json, votes_json, status, created_by, created_at FROM meeting_polls ORDER BY rowid DESC LIMIT 1',
+    ],
+    'read'
+  );
 
   const players = playersRes.rows.map((r) => ({
     id: r.id,
@@ -322,6 +350,14 @@ async function handleGet(client, res) {
   }));
 
   const nmRow = nextMeetingRes.rows[0];
+  let parsedAttendees = [];
+  if (nmRow?.attendees_json) {
+    try {
+      parsedAttendees = JSON.parse(nmRow.attendees_json);
+    } catch {
+      parsedAttendees = [];
+    }
+  }
   const nextMeeting = nmRow
     ? {
         date: nmRow.date || '',
@@ -329,10 +365,37 @@ async function handleGet(client, res) {
         location: nmRow.location || '',
         gamesNote: nmRow.games_note || '',
         memo: nmRow.memo || '',
+        attendeeIds: Array.isArray(parsedAttendees) ? parsedAttendees : [],
         updatedBy: nmRow.updated_by || '',
         updatedAt: nmRow.updated_at || '',
       }
     : null;
+
+  const pollRow = pollRes.rows[0];
+  let meetingPoll = null;
+  if (pollRow) {
+    let parsedOptions = [];
+    let parsedVotes = {};
+    try {
+      parsedOptions = JSON.parse(pollRow.options_json || '[]');
+    } catch {
+      parsedOptions = [];
+    }
+    try {
+      parsedVotes = JSON.parse(pollRow.votes_json || '{}');
+    } catch {
+      parsedVotes = {};
+    }
+    meetingPoll = {
+      id: pollRow.id,
+      title: pollRow.title,
+      options: Array.isArray(parsedOptions) ? parsedOptions : [],
+      votes: parsedVotes && typeof parsedVotes === 'object' ? parsedVotes : {},
+      status: pollRow.status || 'OPEN',
+      createdBy: pollRow.created_by || '',
+      createdAt: pollRow.created_at || '',
+    };
+  }
 
   return res.status(200).json({
     mode: 'turso',
@@ -342,6 +405,7 @@ async function handleGet(client, res) {
     comments,
     notices,
     nextMeeting,
+    meetingPoll,
   });
 }
 
@@ -614,19 +678,96 @@ async function handlePost(client, req, res) {
 
     case 'UPDATE_NEXT_MEETING': {
       const nm = body.nextMeeting || {};
+      const attendeesJson = JSON.stringify(
+        Array.isArray(nm.attendeeIds) ? nm.attendeeIds : []
+      );
       await client.execute({
         sql: `INSERT OR REPLACE INTO next_meeting
-              (id, date, time, location, games_note, memo, updated_by, updated_at)
-              VALUES ('upcoming', ?, ?, ?, ?, ?, ?, ?)`,
+              (id, date, time, location, games_note, memo, attendees_json, updated_by, updated_at)
+              VALUES ('upcoming', ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           String(nm.date || ''),
           String(nm.time || ''),
           String(nm.location || ''),
           String(nm.gamesNote || ''),
           String(nm.memo || ''),
+          attendeesJson,
           String(nm.updatedBy || ''),
           String(nm.updatedAt || ''),
         ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'SAVE_MEETING_POLL': {
+      const poll = body.poll;
+      if (!poll?.id || !poll?.title) {
+        return res.status(400).json({ success: false, error: 'Invalid poll payload' });
+      }
+      await client.execute({
+        sql: `INSERT OR REPLACE INTO meeting_polls
+              (id, title, options_json, votes_json, status, created_by, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          String(poll.id),
+          String(poll.title),
+          JSON.stringify(Array.isArray(poll.options) ? poll.options : []),
+          JSON.stringify(poll.votes && typeof poll.votes === 'object' ? poll.votes : {}),
+          String(poll.status || 'OPEN'),
+          String(poll.createdBy || ''),
+          String(poll.createdAt || ''),
+        ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'TOGGLE_POLL_VOTE': {
+      const { pollId, optionId, playerId } = body;
+      if (!pollId || !optionId || !playerId) {
+        return res.status(400).json({ success: false, error: 'Invalid vote payload' });
+      }
+      const found = await client.execute({
+        sql: 'SELECT votes_json, status FROM meeting_polls WHERE id = ?',
+        args: [String(pollId)],
+      });
+      if (found.rows.length === 0) {
+        return res.status(404).json({ success: false, error: '투표를 찾을 수 없습니다.' });
+      }
+      if (found.rows[0].status === 'CLOSED') {
+        return res.status(400).json({ success: false, error: '이미 마감된 투표입니다.' });
+      }
+      let votes = {};
+      try {
+        votes = JSON.parse(found.rows[0].votes_json || '{}') || {};
+      } catch {
+        votes = {};
+      }
+      const currentList = Array.isArray(votes[optionId]) ? votes[optionId] : [];
+      const pid = String(playerId);
+      const nextList = currentList.includes(pid)
+        ? currentList.filter((id) => id !== pid)
+        : [...currentList, pid];
+      votes[optionId] = nextList;
+
+      await client.execute({
+        sql: 'UPDATE meeting_polls SET votes_json = ? WHERE id = ?',
+        args: [JSON.stringify(votes), String(pollId)],
+      });
+      return res.status(200).json({ success: true, votes });
+    }
+
+    case 'CLOSE_MEETING_POLL': {
+      await client.execute({
+        sql: "UPDATE meeting_polls SET status = 'CLOSED' WHERE id = ?",
+        args: [String(body.pollId || '')],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'DELETE_MEETING_POLL': {
+      await client.execute({
+        sql: 'DELETE FROM meeting_polls WHERE id = ?',
+        args: [String(body.pollId || '')],
       });
       return res.status(200).json({ success: true });
     }

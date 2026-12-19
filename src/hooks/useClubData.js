@@ -100,6 +100,10 @@ export function useClubData() {
     safeParseStorage(STORAGE_KEYS.NEXT_MEETING, null)
   );
 
+  const [meetingPoll, setMeetingPoll] = useState(() =>
+    safeParseStorage(STORAGE_KEYS.MEETING_POLL, null)
+  );
+
   const initialSession = useMemo(() => readInitialAuthSession(), []);
   const [authLevel, setAuthLevel] = useState(initialSession.authLevel);
   const [currentUserId, setCurrentUserId] = useState(initialSession.userId);
@@ -285,6 +289,9 @@ export function useClubData() {
       if (data.nextMeeting !== undefined) {
         setNextMeeting(data.nextMeeting);
       }
+      if (data.meetingPoll !== undefined) {
+        setMeetingPoll(data.meetingPoll);
+      }
     };
 
     const loadInitialData = async () => {
@@ -373,6 +380,13 @@ export function useClubData() {
       JSON.stringify(nextMeeting)
     );
   }, [nextMeeting]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      STORAGE_KEYS.MEETING_POLL,
+      JSON.stringify(meetingPoll)
+    );
+  }, [meetingPoll]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.AUTH_LEVEL, authLevel);
@@ -1023,10 +1037,13 @@ export function useClubData() {
     const author = players.find((p) => p.id === currentUserId);
     const updated = {
       date: formatDate(formValues.date) || '',
-      time: (formValues.time || '').trim(),
-      location: (formValues.location || '').trim(),
+      time: formValues.time || '저녁',
+      location: formValues.location || '강서타워 5층',
       gamesNote: (formValues.gamesNote || '').trim(),
       memo: (formValues.memo || '').trim(),
+      attendeeIds: Array.isArray(formValues.attendeeIds)
+        ? formValues.attendeeIds
+        : [],
       updatedBy: author?.name || '회원',
       updatedAt: new Date().toISOString(),
     };
@@ -1034,6 +1051,221 @@ export function useClubData() {
     sendRemoteUpdate('UPDATE_NEXT_MEETING', { nextMeeting: updated });
     showToast('🗓️ 다음 모임 일정이 저장되었습니다.');
     return true;
+  };
+
+  const handleQuickAddAttendee = ({ name, role = 'GUEST' }) => {
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 신규 인원 추가는 정회원 이상 가능합니다.');
+      return null;
+    }
+    const trimmed = (name || '').trim();
+    if (!trimmed) return null;
+
+    const existing = players.find((p) => p.name === trimmed);
+    if (existing) {
+      showToast(`ℹ️ '${existing.name}' 님이 이미 목록에 있어 선택했습니다.`);
+      return existing.id;
+    }
+
+    const safeRole =
+      authLevel === 'ADMIN'
+        ? role
+        : role === 'ASSOCIATE'
+        ? 'ASSOCIATE'
+        : 'GUEST';
+
+    const newPlayer = {
+      id: `p_${Date.now()}`,
+      name: trimmed,
+      joinDate: new Date().toISOString().split('T')[0],
+      role: safeRole,
+      tier: '',
+      password: '1234',
+    };
+
+    setPlayers((prev) => [...prev, newPlayer]);
+    sendRemoteUpdate('ADD_PLAYER', { player: newPlayer });
+    showToast(`👥 '${newPlayer.name}' 님이 명단에 추가되었습니다.`);
+    return newPlayer.id;
+  };
+
+  const handleStartSessionFromMeeting = (meetingData) => {
+    if (authLevel === 'GUEST') {
+      setFunAlertModal({
+        isOpen: true,
+        message:
+          '죄송하지만 준회원 이하 회원은 점수입력을 하실 수 없습니다.\n\n🙏 🙏 🙏\n\n정회원 이상이시라면 모드를 전환해서 사용해주세요.',
+      });
+      return;
+    }
+
+    const validAttendeeIds = (meetingData?.attendeeIds || []).filter((id) =>
+      players.some((p) => p.id === id)
+    );
+
+    if (meetingData?.date) {
+      setSessionDate(formatDate(meetingData.date));
+    }
+    setSelectedPlayers(validAttendeeIds);
+    setRoundScores({});
+    setPlayCount(1);
+    setActiveRound(0);
+
+    if (meetingData?.gamesNote) {
+      const matchedGame = games.find((g) =>
+        meetingData.gamesNote.includes(g.name)
+      );
+      if (matchedGame) {
+        setSelectedGameId(matchedGame.id);
+      }
+    }
+
+    setActiveTab('record');
+    showToast(
+      validAttendeeIds.length > 0
+        ? `✏️ 모임 일정(${validAttendeeIds.length}명)이 점수 입력에 연결되었습니다.`
+        : '✏️ 모임 날짜가 점수 입력에 연결되었습니다. 참석 멤버를 선택해 주세요.'
+    );
+  };
+
+  // Meeting Poll Handlers
+  const handleCreateMeetingPoll = ({ title, options }) => {
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 일정 투표 생성은 정회원 이상 가능합니다.');
+      return false;
+    }
+    const cleanOptions = (options || [])
+      .filter((opt) => opt.date)
+      .map((opt, idx) => ({
+        id: opt.id || `opt_${Date.now()}_${idx}`,
+        date: formatDate(opt.date),
+        time: opt.time || '저녁',
+        location: opt.location || '강서타워 5층',
+      }));
+
+    if (!title?.trim() || cleanOptions.length === 0) {
+      showToast('⚠️ 투표 제목과 최소 1개 이상의 후보 일정을 입력해 주세요.');
+      return false;
+    }
+
+    const author = players.find((p) => p.id === currentUserId);
+    const newPoll = {
+      id: `poll_${Date.now()}`,
+      title: title.trim(),
+      options: cleanOptions,
+      votes: {},
+      status: 'OPEN',
+      createdBy: author?.name || '회원',
+      createdAt: new Date().toISOString(),
+    };
+
+    setMeetingPoll(newPoll);
+    sendRemoteUpdate('SAVE_MEETING_POLL', { poll: newPoll });
+    showToast('🗳️ 모임 일정 투표가 생성되었습니다.');
+    return true;
+  };
+
+  const handleTogglePollVote = async (optionId) => {
+    if (!currentUserId) {
+      showToast('⚠️ 투표를 하려면 먼저 상단에서 [프로필 연동]을 완료해 주세요.');
+      return;
+    }
+    if (!meetingPoll || meetingPoll.status === 'CLOSED') {
+      showToast('⚠️ 마감된 투표에는 참여할 수 없습니다.');
+      return;
+    }
+
+    const currentVotes = { ...(meetingPoll.votes || {}) };
+    const prevList = Array.isArray(currentVotes[optionId])
+      ? currentVotes[optionId]
+      : [];
+    currentVotes[optionId] = prevList.includes(currentUserId)
+      ? prevList.filter((id) => id !== currentUserId)
+      : [...prevList, currentUserId];
+
+    setMeetingPoll((prev) => (prev ? { ...prev, votes: currentVotes } : prev));
+
+    if (syncMode === 'turso') {
+      try {
+        const res = await fetch('/api/club', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'TOGGLE_POLL_VOTE',
+            pollId: meetingPoll.id,
+            optionId,
+            playerId: currentUserId,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.votes) {
+            setMeetingPoll((prev) =>
+              prev ? { ...prev, votes: data.votes } : prev
+            );
+          }
+        }
+      } catch {
+        showToast('⚠️ 투표 저장 중 연결이 지연되었습니다.');
+      }
+    } else {
+      sendRemoteUpdate('SAVE_MEETING_POLL', {
+        poll: { ...meetingPoll, votes: currentVotes },
+      });
+    }
+  };
+
+  const handleConfirmPollOption = (option) => {
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 일정 확정은 정회원 이상 가능합니다.');
+      return;
+    }
+    if (!meetingPoll || !option) return;
+
+    const votedPlayerIds = Array.isArray(meetingPoll.votes?.[option.id])
+      ? meetingPoll.votes[option.id]
+      : [];
+
+    triggerConfirm(
+      '투표 일정으로 모임 확정',
+      `${option.date} (${option.time} · ${option.location}) 일정으로 다음 모임을 생성하고, 투표한 ${votedPlayerIds.length}명을 참석인원으로 등록할까요?`,
+      () => {
+        const author = players.find((p) => p.id === currentUserId);
+        const updatedMeeting = {
+          date: option.date,
+          time: option.time || '저녁',
+          location: option.location || '강서타워 5층',
+          gamesNote: nextMeeting?.gamesNote || '',
+          memo: `${meetingPoll.title} 투표로 확정된 모임`,
+          attendeeIds: votedPlayerIds,
+          updatedBy: author?.name || '회원',
+          updatedAt: new Date().toISOString(),
+        };
+
+        setNextMeeting(updatedMeeting);
+        sendRemoteUpdate('UPDATE_NEXT_MEETING', { nextMeeting: updatedMeeting });
+
+        setMeetingPoll((prev) =>
+          prev ? { ...prev, status: 'CLOSED' } : prev
+        );
+        sendRemoteUpdate('CLOSE_MEETING_POLL', { pollId: meetingPoll.id });
+        showToast('🎉 투표 결과로 다음 모임 일정이 확정되었습니다!');
+      }
+    );
+  };
+
+  const handleDeleteMeetingPoll = () => {
+    if (authLevel === 'GUEST' || !meetingPoll) return;
+    triggerConfirm(
+      '투표 삭제',
+      '현재 진행중인 모임 일정 투표를 삭제하시겠습니까?',
+      () => {
+        const targetId = meetingPoll.id;
+        setMeetingPoll(null);
+        sendRemoteUpdate('DELETE_MEETING_POLL', { pollId: targetId });
+        showToast('🗑️ 일정 투표가 삭제되었습니다.');
+      }
+    );
   };
 
   // Derived data
@@ -1147,6 +1379,7 @@ export function useClubData() {
     comments,
     notices,
     nextMeeting,
+    meetingPoll,
     authLevel,
     currentUserId,
     currentUser,
@@ -1255,5 +1488,11 @@ export function useClubData() {
     handleUpdateNotice,
     handleDeleteNotice,
     handleSaveNextMeeting,
+    handleQuickAddAttendee,
+    handleStartSessionFromMeeting,
+    handleCreateMeetingPoll,
+    handleTogglePollVote,
+    handleConfirmPollOption,
+    handleDeleteMeetingPoll,
   };
 }
