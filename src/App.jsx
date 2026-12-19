@@ -16,8 +16,6 @@ import { RecordView } from './views/RecordView';
 import { HallOfFameView } from './views/HallOfFameView';
 import { PlayersView } from './views/PlayersView';
 import { GamesView } from './views/GamesView';
-import { HistoryView } from './views/HistoryView';
-import { SecurityView } from './views/SecurityView';
 
 export default function App() {
   const club = useClubData();
@@ -58,6 +56,9 @@ export default function App() {
         currentUserId={club.currentUserId}
         onSaveProfile={club.handleSaveProfile}
         onLogoutProfile={club.handleLogoutProfile}
+        pwChangeForm={club.pwChangeForm}
+        setPwChangeForm={club.setPwChangeForm}
+        onUpdateMyPassword={club.handleUpdateMyPassword}
       />
 
       <EditRoleModal
@@ -88,6 +89,7 @@ export default function App() {
         onSelectGames={handleSelectGames}
         currentUser={club.currentUser}
         authLevel={club.authLevel}
+        canManagePlayers={club.canManagePlayers}
         syncMode={club.syncMode}
         onAuthToggle={club.handleAuthToggle}
         isMobileOpen={isMobileSidebarOpen}
@@ -135,6 +137,7 @@ export default function App() {
               onConfirmPollOption={club.handleConfirmPollOption}
               onDeletePoll={club.handleDeleteMeetingPoll}
               onNavigateTab={club.setActiveTab}
+              onNavigateToMeetings={club.navigateToMeetingTab}
               onSelectGames={handleSelectGames}
             />
           )}
@@ -189,6 +192,8 @@ export default function App() {
 
           {club.activeTab === 'hof' && (
             <HallOfFameView
+              viewMode={club.meetingTabMode}
+              setViewMode={club.setMeetingTabMode}
               selectedPromotionMonth={club.selectedPromotionMonth}
               setSelectedPromotionMonth={club.setSelectedPromotionMonth}
               availablePromotionMonths={club.availablePromotionMonths}
@@ -203,10 +208,26 @@ export default function App() {
               seasonTierMap={club.seasonTierMap}
               authLevel={club.authLevel}
               onApplySeasonTiers={club.handleApplySeasonTiers}
+              historyProps={{
+                recentDailyMeetings: club.recentDailyMeetings,
+                nextMeeting: club.nextMeeting,
+                players: club.players,
+                comments: club.comments,
+                activeCommentDate: club.activeCommentDate,
+                setActiveCommentDate: club.setActiveCommentDate,
+                commentTextInput: club.commentTextInput,
+                setCommentTextInput: club.setCommentTextInput,
+                currentUserId: club.currentUserId,
+                authLevel: club.authLevel,
+                onAddComment: club.handleAddComment,
+                onDeleteComment: club.handleDeleteComment,
+                onDeleteDailySessions: club.handleDeleteDailySessions,
+                onStartSessionFromMeeting: club.handleStartSessionFromMeeting,
+              }}
             />
           )}
 
-          {club.activeTab === 'players' && (
+          {club.activeTab === 'players' && club.canManagePlayers && (
             <PlayersView
               filteredPlayers={club.filteredPlayers}
               memberFilter={club.memberFilter}
@@ -248,36 +269,6 @@ export default function App() {
               onOpenEditGameModal={club.handleOpenEditGameModal}
               onDeleteGame={club.handleDeleteGame}
               onOpenGenreGuide={() => club.setIsGenreInfoModalOpen(true)}
-              onAuthToggle={club.handleAuthToggle}
-            />
-          )}
-
-          {club.activeTab === 'history' && (
-            <HistoryView
-              recentDailyMeetings={club.recentDailyMeetings}
-              nextMeeting={club.nextMeeting}
-              players={club.players}
-              comments={club.comments}
-              activeCommentDate={club.activeCommentDate}
-              setActiveCommentDate={club.setActiveCommentDate}
-              commentTextInput={club.commentTextInput}
-              setCommentTextInput={club.setCommentTextInput}
-              currentUserId={club.currentUserId}
-              authLevel={club.authLevel}
-              onAddComment={club.handleAddComment}
-              onDeleteComment={club.handleDeleteComment}
-              onDeleteDailySessions={club.handleDeleteDailySessions}
-              onStartSessionFromMeeting={club.handleStartSessionFromMeeting}
-            />
-          )}
-
-          {club.activeTab === 'security' && (
-            <SecurityView
-              currentUserId={club.currentUserId}
-              players={club.players}
-              pwChangeForm={club.pwChangeForm}
-              setPwChangeForm={club.setPwChangeForm}
-              onUpdateMyPassword={club.handleUpdateMyPassword}
               onAuthToggle={club.handleAuthToggle}
             />
           )}

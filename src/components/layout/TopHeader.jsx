@@ -16,8 +16,8 @@ const TAB_TITLES = {
     subtitle: '플레이한 게임과 참가 멤버별 회차 점수를 기록하고 합산합니다.',
   },
   hof: {
-    title: '승급전',
-    subtitle: '한 달 4회 승급전 모임 종합 점수 및 시즌 티어 현황입니다.',
+    title: '모임 이력 · 승급전',
+    subtitle: '승급전(월 4회 종합)과 역대 모임 기록을 탭으로 관리합니다.',
   },
   players: {
     title: '회원 관리',
@@ -75,7 +75,7 @@ export function TopHeader({
       <div className="flex items-center gap-2.5 shrink-0">
         <button
           type="button"
-          onClick={onAuthToggle}
+          onClick={() => onAuthToggle(true)}
           className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 text-xs font-bold transition-all ${
             authLevel === 'ADMIN'
               ? 'bg-avocado-mustard-soft border-avocado-mustard text-[#7C590A]'

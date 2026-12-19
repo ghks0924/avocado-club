@@ -55,6 +55,7 @@ export function DashboardView({
   onConfirmPollOption,
   onDeletePoll,
   onNavigateTab,
+  onNavigateToMeetings,
   onSelectGames,
 }) {
   const latestMeeting = recentDailyMeetings[0] || null;
@@ -235,10 +236,10 @@ export function DashboardView({
               </div>
               <button
                 type="button"
-                onClick={() => onNavigateTab('history')}
+                onClick={() => onNavigateToMeetings('history')}
                 className="inline-flex items-center gap-1 text-xs font-extrabold text-avocado-olive hover:text-avocado-olive-dark bg-avocado-ivory px-3 py-1.5 rounded-xl border border-avocado-sage hover:border-avocado-olive transition-colors"
               >
-                <span>전체 히스토리</span>
+                <span>전체 모임 이력</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -480,7 +481,7 @@ export function DashboardView({
               </button>
               <button
                 type="button"
-                onClick={() => onNavigateTab('hof')}
+                onClick={() => onNavigateToMeetings('monthly')}
                 className="bg-avocado-ivory/15 hover:bg-avocado-ivory/25 border border-avocado-ivory/25 p-3.5 rounded-xl font-bold text-sm flex items-center gap-2.5 transition-colors text-left"
               >
                 <Trophy className="w-4 h-4 text-avocado-mustard shrink-0" />
@@ -488,11 +489,11 @@ export function DashboardView({
               </button>
               <button
                 type="button"
-                onClick={() => onNavigateTab('history')}
+                onClick={() => onNavigateToMeetings('history')}
                 className="bg-avocado-ivory/15 hover:bg-avocado-ivory/25 border border-avocado-ivory/25 p-3.5 rounded-xl font-bold text-sm flex items-center gap-2.5 transition-colors text-left"
               >
                 <History className="w-4 h-4 text-avocado-mustard shrink-0" />
-                <span>모임 히스토리</span>
+                <span>모임 이력</span>
               </button>
             </div>
           </section>
@@ -521,7 +522,7 @@ export function DashboardView({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onNavigateTab('hof')}
+                      onClick={() => onNavigateToMeetings('monthly')}
                       className="text-xs font-extrabold text-avocado-olive hover:underline shrink-0"
                     >
                       승급전 →

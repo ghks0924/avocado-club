@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Trophy,
   CalendarRange,
@@ -17,8 +17,11 @@ import {
 } from '../utils/seasonUtils';
 import { AvocadoMascot } from '../components/icons/AvocadoIllustrations';
 import { TierBadge } from '../components/common/TierBadge';
+import { HistoryView } from './HistoryView';
 
 export function HallOfFameView({
+  viewMode,
+  setViewMode,
   // Monthly 4-round promotion props
   selectedPromotionMonth,
   setSelectedPromotionMonth,
@@ -35,8 +38,9 @@ export function HallOfFameView({
   seasonTierMap,
   authLevel,
   onApplySeasonTiers,
+  // Embedded History props
+  historyProps,
 }) {
-  const [viewMode, setViewMode] = useState('monthly'); // 'monthly' | 'season'
 
   const isSixMonthSeason = selectedSeason !== 'ALL';
   const currentSeasonKey = getCurrentSeasonKey();
@@ -63,62 +67,7 @@ export function HallOfFameView({
 
   return (
     <div className="space-y-6">
-      {/* Poster-inspired Promotion Banner */}
-      <section className="bg-avocado-olive border-2 border-avocado-olive-dark text-avocado-ivory px-6 py-5 rounded-2xl shadow-poster-lg flex flex-wrap justify-between items-center gap-4">
-        <div className="flex items-center gap-4">
-          <AvocadoMascot partyHat className="w-16 h-16 shrink-0" />
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-avocado-mustard text-avocado-ink text-xs font-extrabold">
-                {viewMode === 'monthly'
-                  ? '월간 4회 승급전 시스템'
-                  : '6개월 시즌 · 역대 누적'}
-              </span>
-              {viewMode === 'monthly' ? (
-                <span className="inline-block px-2.5 py-0.5 rounded-full bg-avocado-ivory/15 border border-avocado-ivory/30 text-xs font-bold tabular-nums">
-                  {completedRoundsCount} / 4차전 완료
-                </span>
-              ) : (
-                daysLeft !== null && (
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-avocado-ivory/15 border border-avocado-ivory/30 text-xs font-bold tabular-nums">
-                    시즌 마감 D-{daysLeft}
-                  </span>
-                )
-              )}
-            </div>
-            <h2 className="font-display text-2xl lg:text-3xl tracking-wide">
-              승급전 ·{' '}
-              {viewMode === 'monthly'
-                ? getMonthLabel(selectedPromotionMonth)
-                : getSeasonLabel(selectedSeason)}
-            </h2>
-            <p className="text-xs sm:text-sm text-avocado-cream/90 mt-0.5">
-              한 달 4번의 승급전 중 상위 3개 점수 합계 기준 · 1위 마스터(1) · 2~3위 골드(2) · 4~5위 실버(2) · 6~7위 브론즈(2)
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {authLevel === 'ADMIN' &&
-            hasActiveSessions &&
-            (viewMode === 'monthly' || isSixMonthSeason) && (
-              <button
-                type="button"
-                onClick={
-                  viewMode === 'monthly'
-                    ? onApplyPromotionTiers
-                    : onApplySeasonTiers
-                }
-                className="inline-flex items-center gap-1.5 bg-avocado-mustard hover:bg-[#dcae36] text-avocado-ink px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold shadow-poster transition-colors"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>이 결과로 유지 등급 확정</span>
-              </button>
-            )}
-        </div>
-      </section>
-
-      {/* Mode Switch + Month / Season Selector */}
+      {/* Top Unified Mode Switch + Month / Season Selector */}
       <section className="bg-avocado-ivory border-2 border-avocado-sage p-4 rounded-2xl shadow-poster flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5 bg-avocado-paper p-1.5 rounded-xl border border-avocado-sage">
           <button
@@ -130,7 +79,18 @@ export function HallOfFameView({
                 : 'text-avocado-muted hover:text-avocado-ink'
             }`}
           >
-            🏆 월간 승급전 (4회 종합)
+            🏆 승급전 (월 4회 종합)
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('history')}
+            className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all ${
+              viewMode === 'history'
+                ? 'bg-avocado-olive text-avocado-ivory shadow-sm'
+                : 'text-avocado-muted hover:text-avocado-ink'
+            }`}
+          >
+            📋 모임 이력
           </button>
           <button
             type="button"
@@ -145,7 +105,7 @@ export function HallOfFameView({
           </button>
         </div>
 
-        {viewMode === 'monthly' ? (
+        {viewMode === 'monthly' && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-extrabold text-avocado-olive inline-flex items-center gap-1">
               <CalendarRange className="w-4 h-4" />
@@ -169,7 +129,9 @@ export function HallOfFameView({
               ))}
             </div>
           </div>
-        ) : (
+        )}
+
+        {viewMode === 'season' && (
           <div className="flex flex-wrap gap-1.5 bg-avocado-paper p-1.5 rounded-xl border border-avocado-sage">
             {availableSeasonKeys.map((key) => (
               <button
@@ -200,6 +162,65 @@ export function HallOfFameView({
           </div>
         )}
       </section>
+
+      {viewMode === 'history' ? (
+        <HistoryView {...historyProps} />
+      ) : (
+        <>
+          {/* Poster-inspired Promotion Banner */}
+          <section className="bg-avocado-olive border-2 border-avocado-olive-dark text-avocado-ivory px-6 py-5 rounded-2xl shadow-poster-lg flex flex-wrap justify-between items-center gap-4">
+            <div className="flex items-center gap-4">
+              <AvocadoMascot partyHat className="w-16 h-16 shrink-0" />
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-avocado-mustard text-avocado-ink text-xs font-extrabold">
+                    {viewMode === 'monthly'
+                      ? '월간 4회 승급전 시스템'
+                      : '6개월 시즌 · 역대 누적'}
+                  </span>
+                  {viewMode === 'monthly' ? (
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-avocado-ivory/15 border border-avocado-ivory/30 text-xs font-bold tabular-nums">
+                      {completedRoundsCount} / 4차전 완료
+                    </span>
+                  ) : (
+                    daysLeft !== null && (
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-avocado-ivory/15 border border-avocado-ivory/30 text-xs font-bold tabular-nums">
+                        시즌 마감 D-{daysLeft}
+                      </span>
+                    )
+                  )}
+                </div>
+                <h2 className="font-display text-2xl lg:text-3xl tracking-wide">
+                  승급전 ·{' '}
+                  {viewMode === 'monthly'
+                    ? getMonthLabel(selectedPromotionMonth)
+                    : getSeasonLabel(selectedSeason)}
+                </h2>
+                <p className="text-xs sm:text-sm text-avocado-cream/90 mt-0.5">
+                  한 달 4번의 승급전 중 상위 3개 점수 합계 기준 · 1위 마스터(1) · 2~3위 골드(2) · 4~5위 실버(2) · 6~7위 브론즈(2)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {authLevel === 'ADMIN' &&
+                hasActiveSessions &&
+                (viewMode === 'monthly' || isSixMonthSeason) && (
+                  <button
+                    type="button"
+                    onClick={
+                      viewMode === 'monthly'
+                        ? onApplyPromotionTiers
+                        : onApplySeasonTiers
+                    }
+                    className="inline-flex items-center gap-1.5 bg-avocado-mustard hover:bg-[#dcae36] text-avocado-ink px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold shadow-poster transition-colors"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>이 결과로 유지 등급 확정</span>
+                  </button>
+                )}
+            </div>
+          </section>
 
       {/* Monthly Mode: 4-Round Progress & Direct Input Cards */}
       {viewMode === 'monthly' && (
@@ -551,6 +572,8 @@ export function HallOfFameView({
           )}
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }

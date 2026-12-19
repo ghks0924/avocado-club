@@ -4,8 +4,6 @@ import {
   Trophy,
   Users,
   Gamepad2,
-  History,
-  KeyRound,
   Megaphone,
   Cloud,
   HardDrive,
@@ -16,14 +14,12 @@ import {
 import { AvocadoMascot, MeepleIcon } from '../icons/AvocadoIllustrations';
 import { ROLES } from '../../constants/roles';
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { id: 'dashboard', label: '대시보드', desc: '모임 현황 요약', icon: LayoutDashboard },
   { id: 'board', label: '게시판', desc: '공지사항 및 운영규칙', icon: Megaphone },
-  { id: 'hof', label: '승급전', desc: '한 달 4회 종합 순위', icon: Trophy },
-  { id: 'players', label: '회원 관리', desc: '부원 명단 및 등급', icon: Users },
+  { id: 'hof', label: '모임 이력', desc: '승급전 · 역대 모임 기록', icon: Trophy },
+  { id: 'players', label: '회원 관리', desc: '부원 명단 및 등급', icon: Users, presidentOrTreasurerOnly: true },
   { id: 'games', label: '게임 목록', desc: '보유 보드게임', icon: Gamepad2 },
-  { id: 'history', label: '히스토리', desc: '역대 모임 기록표', icon: History },
-  { id: 'security', label: '비밀번호 변경', desc: '개인 보안 설정', icon: KeyRound },
 ];
 
 export function Sidebar({
@@ -32,11 +28,15 @@ export function Sidebar({
   onSelectGames,
   currentUser,
   authLevel,
+  canManagePlayers,
   syncMode,
   onAuthToggle,
   isMobileOpen,
   onCloseMobile,
 }) {
+  const navItems = BASE_NAV_ITEMS.filter(
+    (item) => !item.presidentOrTreasurerOnly || canManagePlayers
+  );
   const isRemote = syncMode !== 'local';
   const syncLabel =
     syncMode === 'turso'
@@ -94,7 +94,7 @@ export function Sidebar({
         <div className="px-3 py-1.5 text-[11px] font-extrabold text-avocado-muted uppercase tracking-wider">
           동아리 워크스페이스
         </div>
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (
@@ -158,7 +158,7 @@ export function Sidebar({
 
         <button
           type="button"
-          onClick={onAuthToggle}
+          onClick={() => onAuthToggle(false)}
           className="w-full p-3 rounded-xl bg-avocado-ivory border-2 border-avocado-sage hover:border-avocado-olive transition-all text-left flex items-center gap-3 shadow-sm"
         >
           <div
