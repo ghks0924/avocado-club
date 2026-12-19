@@ -120,6 +120,7 @@ export default function App() {
               comments={club.comments}
               notices={club.notices}
               nextMeeting={club.nextMeeting}
+              meetingPoll={club.meetingPoll}
               activeCommentDate={club.activeCommentDate}
               setActiveCommentDate={club.setActiveCommentDate}
               commentTextInput={club.commentTextInput}
@@ -129,6 +130,12 @@ export default function App() {
               onAddComment={club.handleAddComment}
               onDeleteComment={club.handleDeleteComment}
               onSaveNextMeeting={club.handleSaveNextMeeting}
+              onQuickAddAttendee={club.handleQuickAddAttendee}
+              onStartSessionFromMeeting={club.handleStartSessionFromMeeting}
+              onCreatePoll={club.handleCreateMeetingPoll}
+              onToggleVote={club.handleTogglePollVote}
+              onConfirmPollOption={club.handleConfirmPollOption}
+              onDeletePoll={club.handleDeleteMeetingPoll}
               onNavigateTab={club.setActiveTab}
               onSelectRecord={club.handleRecordTabSelect}
               onSelectGames={handleSelectGames}

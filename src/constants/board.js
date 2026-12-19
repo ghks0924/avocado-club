@@ -24,3 +24,7 @@ export const BOARD_CATEGORY_OPTIONS = [
   { value: 'RULE', label: '📜 운영규칙' },
   { value: 'GENERAL', label: '💬 자유글' },
 ];
+
+export const MEETING_TIME_OPTIONS = ['점심', '저녁'];
+
+export const MEETING_LOCATION_OPTIONS = ['강서타워 5층', '외부'];
