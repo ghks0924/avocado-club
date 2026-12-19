@@ -109,9 +109,6 @@ export default function App() {
         <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 lg:px-8 py-6">
           {club.activeTab === 'dashboard' && (
             <DashboardView
-              uniqueDatesCount={club.uniqueDatesCount}
-              fullMemberCount={club.fullMemberCount}
-              associateAndGuestCount={club.associateAndGuestCount}
               recentDailyMeetings={club.recentDailyMeetings}
               leaderboardData={club.leaderboardData}
               currentSeasonKey={club.currentSeasonKey}

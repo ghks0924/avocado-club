@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Gamepad2,
-  Users,
   CalendarDays,
   ArrowRight,
   MessageSquare,
@@ -11,25 +10,24 @@ import {
   Megaphone,
   Pin,
   History,
+  Clock,
+  MapPin,
+  Users,
 } from 'lucide-react';
 import { ROLES } from '../constants/roles';
 import { TIERS, TIER_ORDER } from '../constants/tiers';
 import { BOARD_CATEGORIES } from '../constants/board';
 import { getSeasonLabel } from '../utils/seasonUtils';
-import { formatDate } from '../utils/dateUtils';
+import { formatDate, getMeetingDDayInfo } from '../utils/dateUtils';
 import {
   AvocadoMascot,
   MeepleIcon,
-  PosterDiceIcon,
 } from '../components/icons/AvocadoIllustrations';
 import { TierBadge } from '../components/common/TierBadge';
 import { NextMeetingCard } from '../components/dashboard/NextMeetingCard';
 import { MeetingPollCard } from '../components/dashboard/MeetingPollCard';
 
 export function DashboardView({
-  uniqueDatesCount,
-  fullMemberCount,
-  associateAndGuestCount,
   recentDailyMeetings,
   leaderboardData,
   currentSeasonKey,
@@ -60,61 +58,123 @@ export function DashboardView({
 }) {
   const latestMeeting = recentDailyMeetings[0] || null;
   const topNotices = notices.slice(0, 3);
+  const ddayInfo = getMeetingDDayInfo(nextMeeting?.date);
+  const nextMeetingAttendeeCount = Array.isArray(nextMeeting?.attendeeIds)
+    ? nextMeeting.attendeeIds.filter((id) => players.some((p) => p.id === id)).length
+    : 0;
+  const hasActivePoll = Boolean(meetingPoll && meetingPoll.status !== 'CLOSED');
+
+  const scrollToNextMeeting = () => {
+    const el = document.getElementById('next-meeting-card');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   return (
     <div className="space-y-6">
-      {/* Top 3 KPI Metric Cards */}
-      <section aria-label="핵심 지표" className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl p-5 shadow-poster flex items-center justify-between hover:border-avocado-olive transition-colors">
-          <div>
-            <div className="text-xs font-extrabold text-avocado-muted tracking-wide">
-              총 누적 모임 수
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="font-display text-3xl text-avocado-olive">
-                {uniqueDatesCount}
-              </span>
-              <span className="text-sm font-bold text-avocado-muted">회차</span>
-            </div>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-avocado-sage-soft border border-avocado-sage flex items-center justify-center">
-            <PosterDiceIcon className="w-7 h-7" />
-          </div>
-        </div>
+      {/* Next Meeting D-Day Highlight Banner */}
+      <section
+        aria-label="다음 모임 D-Day"
+        className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl px-5 py-4 shadow-poster flex flex-wrap items-center justify-between gap-4"
+      >
+        {ddayInfo ? (
+          <>
+            <div className="flex flex-wrap items-center gap-3.5 min-w-0">
+              <div
+                className={`px-4 py-2 rounded-2xl border-2 font-display text-xl sm:text-2xl tracking-wide tabular-nums shrink-0 shadow-sm ${
+                  ddayInfo.status === 'today'
+                    ? 'bg-rose-600 border-rose-700 text-white'
+                    : ddayInfo.status === 'soon'
+                    ? 'bg-avocado-mustard border-[#C89B27] text-avocado-ink'
+                    : ddayInfo.status === 'past'
+                    ? 'bg-avocado-paper border-avocado-sage text-avocado-muted'
+                    : 'bg-avocado-olive border-avocado-olive-dark text-avocado-mustard'
+                }`}
+              >
+                {ddayInfo.label}
+              </div>
 
-        <div className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl p-5 shadow-poster flex items-center justify-between hover:border-avocado-olive transition-colors">
-          <div>
-            <div className="text-xs font-extrabold text-avocado-muted tracking-wide">
-              활동 정회원 (운영진 포함)
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="font-display text-3xl text-avocado-olive">
-                {fullMemberCount}
-              </span>
-              <span className="text-sm font-bold text-avocado-muted">명</span>
-            </div>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-avocado-sage-soft border border-avocado-sage flex items-center justify-center">
-            <AvocadoMascot className="w-9 h-9" />
-          </div>
-        </div>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-extrabold text-avocado-olive bg-avocado-sage-soft px-2.5 py-0.5 rounded-full border border-avocado-sage">
+                    다음 모임 {ddayInfo.subText}
+                  </span>
+                  {nextMeeting?.isPromotion && (
+                    <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-avocado-mustard-soft border border-avocado-mustard text-[#7C590A]">
+                      <Trophy className="w-3 h-3" />
+                      <span>승급전 {nextMeeting.promotionWeek || 1}차전</span>
+                    </span>
+                  )}
+                </div>
 
-        <div className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl p-5 shadow-poster flex items-center justify-between hover:border-avocado-olive transition-colors">
-          <div>
-            <div className="text-xs font-extrabold text-avocado-muted tracking-wide">
-              준회원 & 게스트
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-extrabold text-avocado-ink">
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <CalendarDays className="w-4 h-4 text-avocado-olive" />
+                    <span>{formatDate(nextMeeting.date)}</span>
+                  </span>
+                  {nextMeeting?.time && (
+                    <span className="inline-flex items-center gap-1 text-avocado-olive">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{nextMeeting.time}</span>
+                    </span>
+                  )}
+                  {nextMeeting?.location && (
+                    <span className="inline-flex items-center gap-1 text-avocado-ink/85">
+                      <MapPin className="w-3.5 h-3.5 text-avocado-olive" />
+                      <span>{nextMeeting.location}</span>
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 text-avocado-muted tabular-nums">
+                    <Users className="w-3.5 h-3.5 text-avocado-olive" />
+                    <span>참석 {nextMeetingAttendeeCount}명</span>
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="font-display text-3xl text-avocado-olive">
-                {associateAndGuestCount}
-              </span>
-              <span className="text-sm font-bold text-avocado-muted">명</span>
+
+            <button
+              type="button"
+              onClick={scrollToNextMeeting}
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-avocado-olive-dark bg-avocado-sage-soft hover:bg-avocado-sage/50 px-3.5 py-2 rounded-xl border border-avocado-sage transition-colors shrink-0"
+            >
+              <span>일정 상세 보기</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center gap-3.5">
+              <div className="px-4 py-2 rounded-2xl border-2 border-avocado-sage bg-avocado-paper font-display text-xl text-avocado-muted shrink-0">
+                D-?
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-extrabold text-avocado-ink">
+                    다음 모임 일정 미정
+                  </span>
+                  {hasActivePoll && (
+                    <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-avocado-sage-soft text-avocado-olive-dark border border-avocado-sage">
+                      모임 일정 투표 진행중
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-avocado-muted font-medium mt-0.5">
+                  아래 다음 모임 일정 카드에서 일정을 등록하거나 투표 결과를 확정해 주세요.
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-[#E9F0FA] border border-[#B0C8E8] flex items-center justify-center text-[#28538C]">
-            <Users className="w-6 h-6" />
-          </div>
-        </div>
+
+            <button
+              type="button"
+              onClick={scrollToNextMeeting}
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-avocado-olive-dark bg-avocado-sage-soft hover:bg-avocado-sage/50 px-3.5 py-2 rounded-xl border border-avocado-sage transition-colors shrink-0"
+            >
+              <span>일정 등록으로 이동</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </>
+        )}
       </section>
 
       {/* Main 12-Col PC Grid */}
