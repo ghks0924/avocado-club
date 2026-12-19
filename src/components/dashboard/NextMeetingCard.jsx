@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   CalendarDays,
   Clock,
@@ -11,7 +11,7 @@ import {
   PenSquare,
   Trophy,
 } from 'lucide-react';
-import { ROLES } from '../../constants/roles';
+import { ROLES, sortPlayersByRole } from '../../constants/roles';
 import {
   MEETING_TIME_OPTIONS,
   MEETING_LOCATION_OPTIONS,
@@ -95,9 +95,17 @@ export function NextMeetingCard({
     }
   };
 
-  const savedAttendees = (nextMeeting?.attendeeIds || [])
-    .map((id) => players.find((p) => p.id === id))
-    .filter(Boolean);
+  const sortedPlayers = useMemo(() => sortPlayersByRole(players), [players]);
+
+  const savedAttendees = useMemo(
+    () =>
+      sortPlayersByRole(
+        (nextMeeting?.attendeeIds || [])
+          .map((id) => players.find((p) => p.id === id))
+          .filter(Boolean)
+      ),
+    [nextMeeting?.attendeeIds, players]
+  );
 
   const hasSavedMeeting = Boolean(
     nextMeeting &&
@@ -294,7 +302,7 @@ export function NextMeetingCard({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
-                {players.map((p) => {
+                {sortedPlayers.map((p) => {
                   const isSelected = form.attendeeIds.includes(p.id);
                   return (
                     <button
