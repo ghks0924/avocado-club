@@ -42,7 +42,7 @@ export function HistoryView({
         <div>
           <div className="flex items-center gap-2">
             <span className="px-3 py-1 rounded-full bg-avocado-olive text-avocado-ivory font-display text-sm">
-              모임 히스토리 테이블
+              모임 이력
             </span>
             <span className="text-xs font-extrabold text-avocado-olive bg-avocado-sage-soft px-2.5 py-1 rounded-full border border-avocado-sage tabular-nums">
               총 {recentDailyMeetings.length}회차

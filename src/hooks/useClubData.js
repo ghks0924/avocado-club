@@ -119,6 +119,7 @@ export function useClubData() {
   // Navigation & UI state
   const [activeTab, setActiveTab] = useState('dashboard');
   const [gameSubTab, setGameSubTab] = useState('list');
+  const [meetingTabMode, setMeetingTabMode] = useState('monthly'); // 'monthly' | 'history' | 'season'
   const [selectedSeason, setSelectedSeason] = useState(() => getCurrentSeasonKey());
   const [selectedPromotionMonth, setSelectedPromotionMonth] = useState(() =>
     getCurrentMonthKey()
@@ -141,6 +142,7 @@ export function useClubData() {
     selectedPlayerId: '',
     passwordInput: '',
     errorMsg: '',
+    allowPasswordChange: false,
   });
 
   const [funAlertModal, setFunAlertModal] = useState({
@@ -459,12 +461,19 @@ export function useClubData() {
   };
 
   // Auth / Profile Handlers
-  const handleAuthToggle = () => {
+  const handleAuthToggle = (allowPasswordChange = false) => {
+    setPwChangeForm({
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+      errorMsg: '',
+    });
     setProfileModal({
       isOpen: true,
       selectedPlayerId: currentUserId,
       passwordInput: '',
       errorMsg: '',
+      allowPasswordChange: Boolean(allowPasswordChange),
     });
   };
 
@@ -522,6 +531,7 @@ export function useClubData() {
       selectedPlayerId: '',
       passwordInput: '',
       errorMsg: '',
+      allowPasswordChange: false,
     });
     showToast(`👤 '${targetPlayer.name}' 님으로 기기 연동 완료! (1년간 유지)`);
   };
@@ -535,6 +545,7 @@ export function useClubData() {
       selectedPlayerId: '',
       passwordInput: '',
       errorMsg: '',
+      allowPasswordChange: false,
     });
     showToast('🔒 프로필 연동이 안전하게 해제되었습니다.');
   };
@@ -615,8 +626,15 @@ export function useClubData() {
       confirmPassword: '',
       errorMsg: '',
     });
+    setProfileModal({
+      isOpen: false,
+      selectedPlayerId: '',
+      passwordInput: '',
+      errorMsg: '',
+      allowPasswordChange: false,
+    });
     showToast('🔑 개인 비밀번호 변경 및 서버 저장이 완료되었습니다.');
-    setActiveTab('dashboard');
+    return true;
   };
 
   // Player Handlers
@@ -908,9 +926,11 @@ export function useClubData() {
     setActiveRound(0);
     if (newSession.isPromotion) {
       setSelectedPromotionMonth(newSession.promotionMonth);
+      setMeetingTabMode('monthly');
       setActiveTab('hof');
     } else {
-      setActiveTab('dashboard');
+      setMeetingTabMode('history');
+      setActiveTab('hof');
     }
     setSessionIsPromotion(false);
     showToast(
@@ -1556,6 +1576,20 @@ export function useClubData() {
   });
 
   const currentUser = players.find((p) => p.id === currentUserId) || null;
+  const canManagePlayers =
+    currentUser?.role === 'PRESIDENT' || currentUser?.role === 'TREASURER';
+
+  useEffect(() => {
+    if (activeTab === 'players' && !canManagePlayers) {
+      setActiveTab('dashboard');
+    }
+  }, [activeTab, canManagePlayers]);
+
+  const navigateToMeetingTab = useCallback((mode = 'monthly') => {
+    setMeetingTabMode(mode);
+    setActiveTab('hof');
+    setActiveCommentDate(null);
+  }, []);
 
   return {
     // Core Data
@@ -1570,6 +1604,7 @@ export function useClubData() {
     authLevel,
     currentUserId,
     currentUser,
+    canManagePlayers,
     syncMode,
     isRemoteConnected: syncMode !== 'local',
 
@@ -1598,6 +1633,9 @@ export function useClubData() {
     setActiveTab,
     gameSubTab,
     setGameSubTab,
+    meetingTabMode,
+    setMeetingTabMode,
+    navigateToMeetingTab,
     isLoading,
     toastMessage,
     showToast,
