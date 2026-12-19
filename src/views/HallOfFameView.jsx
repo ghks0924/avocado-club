@@ -93,7 +93,7 @@ export function HallOfFameView({
                 : getSeasonLabel(selectedSeason)}
             </h2>
             <p className="text-xs sm:text-sm text-avocado-cream/90 mt-0.5">
-              한 달 4번의 승급전 모임 종합 점수 기준 · 1위 마스터(1) · 2~3위 골드(2) · 4~5위 실버(2) · 6~7위 브론즈(2)
+              한 달 4번의 승급전 중 상위 3개 점수 합계 기준 · 1위 마스터(1) · 2~3위 골드(2) · 4~5위 실버(2) · 6~7위 브론즈(2)
             </p>
           </div>
         </div>
@@ -337,7 +337,7 @@ export function HallOfFameView({
           </div>
           <span className="text-xs font-bold text-avocado-muted">
             {viewMode === 'monthly'
-              ? '1~4차전 합산 점수 기준 자동 산정'
+              ? '상위 3개 회차 점수 합산 (미반영 회차는 옅게 표시)'
               : '유지 등급: 현재 보유 티어 · 시즌 산정: 해당 기간 순위 기준'}
           </span>
         </div>
@@ -408,16 +408,24 @@ export function HallOfFameView({
                       </td>
                       {[1, 2, 3, 4].map((w) => {
                         const val = player.roundScores[w];
+                        const isCounted = player.countedWeeks?.[w] ?? true;
                         return (
                           <td
                             key={w}
-                            className="py-3.5 px-3 text-center font-bold tabular-nums text-avocado-ink"
+                            title={
+                              val !== null && !isCounted
+                                ? '상위 3개 점수 합산에서 제외된 회차입니다.'
+                                : undefined
+                            }
+                            className={`py-3.5 px-3 text-center tabular-nums ${
+                              val === null
+                                ? 'text-avocado-muted/50 font-bold'
+                                : isCounted
+                                ? 'text-avocado-ink font-extrabold'
+                                : 'text-avocado-muted/40 font-normal'
+                            }`}
                           >
-                            {val !== null ? (
-                              <span>{val}점</span>
-                            ) : (
-                              <span className="text-avocado-muted/50">-</span>
-                            )}
+                            {val !== null ? <span>{val}점</span> : <span>-</span>}
                           </td>
                         );
                       })}
