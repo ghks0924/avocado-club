@@ -7,7 +7,10 @@ import {
   Trash2,
   FileText,
   Lock,
+  MessageSquare,
+  Send,
 } from 'lucide-react';
+import { ROLES } from '../constants/roles';
 import {
   BOARD_CATEGORIES,
   BOARD_CATEGORY_OPTIONS,
@@ -23,11 +26,15 @@ const FILTER_TABS = [
 
 export function BoardView({
   notices,
+  noticeComments,
+  players,
   authLevel,
   currentUserId,
   onAddNotice,
   onUpdateNotice,
   onDeleteNotice,
+  onAddNoticeComment,
+  onDeleteNoticeComment,
   onAuthToggle,
 }) {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -35,6 +42,7 @@ export function BoardView({
     () => notices[0]?.id || null
   );
   const [mode, setMode] = useState('view'); // 'view' | 'create' | 'edit'
+  const [commentInput, setCommentInput] = useState('');
   const [formState, setFormState] = useState({
     category: 'NOTICE',
     title: '',
@@ -207,9 +215,17 @@ export function BoardView({
                   <div className="font-extrabold text-sm text-avocado-ink truncate">
                     {n.title}
                   </div>
-                  <div className="text-xs text-avocado-muted mt-1 flex items-center justify-between">
+                  <div className="text-xs text-avocado-muted mt-1 flex items-center justify-between gap-2">
                     <span className="truncate pr-2">{n.content}</span>
-                    <span className="font-bold shrink-0">{n.authorName || '운영진'}</span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      {(noticeComments?.[n.id]?.length || 0) > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-avocado-olive tabular-nums">
+                          <MessageSquare className="w-3 h-3" />
+                          <span>{noticeComments[n.id].length}</span>
+                        </span>
+                      )}
+                      <span className="font-bold">{n.authorName || '운영진'}</span>
+                    </span>
                   </div>
                 </button>
               );
@@ -398,9 +414,113 @@ export function BoardView({
                 )}
               </div>
 
-              <div className="p-6 min-h-[320px]">
-                <div className="bg-avocado-cream/65 border border-avocado-sage rounded-2xl p-5 text-sm text-avocado-ink leading-relaxed whitespace-pre-wrap">
+              <div className="p-6 space-y-6">
+                <div className="bg-avocado-cream/65 border border-avocado-sage rounded-2xl p-5 text-sm text-avocado-ink leading-relaxed whitespace-pre-wrap min-h-[200px]">
                   {selectedNotice.content}
+                </div>
+
+                {/* 게시글 댓글 영역 */}
+                <div className="border-t-2 border-avocado-sage/60 pt-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-extrabold text-avocado-ink flex items-center gap-1.5">
+                      <MessageSquare className="w-4 h-4 text-avocado-olive" />
+                      <span>
+                        댓글 ({(noticeComments?.[selectedNotice.id] || []).length})
+                      </span>
+                    </h3>
+                  </div>
+
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    {(noticeComments?.[selectedNotice.id] || []).map((c) => {
+                      const writer = players.find((p) => p.id === c.playerId);
+                      const canDeleteComment =
+                        authLevel === 'ADMIN' ||
+                        (Boolean(currentUserId) && currentUserId === c.playerId);
+                      return (
+                        <div
+                          key={c.id}
+                          className="bg-avocado-cream/80 border border-avocado-sage p-3 rounded-xl text-sm relative"
+                        >
+                          <div className="flex justify-between items-center mb-1 pr-7">
+                            <span className="font-bold text-avocado-ink flex items-center gap-1.5">
+                              <span>{writer?.name || '회원'}</span>
+                              {writer && (
+                                <span
+                                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                                    ROLES[writer.role]?.badgeColor
+                                  }`}
+                                >
+                                  {ROLES[writer.role]?.emojiLabel}
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-xs text-avocado-muted tabular-nums">
+                              {c.timestamp}
+                            </span>
+                          </div>
+                          <p className="text-sm text-avocado-ink/90 leading-relaxed break-all pr-7">
+                            {c.text}
+                          </p>
+                          {canDeleteComment && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onDeleteNoticeComment(selectedNotice.id, c.id)
+                              }
+                              aria-label="댓글 삭제"
+                              className="absolute top-2.5 right-2.5 text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {(noticeComments?.[selectedNotice.id] || []).length === 0 && (
+                      <div className="text-center py-4 bg-avocado-cream/45 rounded-xl border border-dashed border-avocado-sage text-xs font-semibold text-avocado-muted">
+                        아직 등록된 댓글이 없습니다. 의견을 남겨보세요!
+                      </div>
+                    )}
+                  </div>
+
+                  {currentUserId ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const ok = onAddNoticeComment(
+                          selectedNotice.id,
+                          commentInput
+                        );
+                        if (ok) setCommentInput('');
+                      }}
+                      className="flex gap-2 items-center bg-avocado-cream p-2 rounded-xl border border-avocado-sage"
+                    >
+                      <span className="text-xs font-bold text-avocado-olive bg-avocado-sage-soft px-3 py-2 rounded-lg shrink-0">
+                        {players.find((p) => p.id === currentUserId)?.name || '회원'}
+                      </span>
+                      <input
+                        type="text"
+                        placeholder="게시글에 댓글을 작성해 주세요..."
+                        value={commentInput}
+                        onChange={(e) => setCommentInput(e.target.value)}
+                        className="flex-grow bg-avocado-ivory border border-avocado-sage text-sm font-medium rounded-lg px-3 py-1.5 focus:outline-none focus:border-avocado-olive"
+                      />
+                      <button
+                        type="submit"
+                        className="bg-avocado-olive hover:bg-avocado-olive-dark text-avocado-ivory text-xs font-bold px-3.5 py-2 rounded-lg shrink-0 inline-flex items-center gap-1 transition-colors"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>등록</span>
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="bg-avocado-mustard-soft border border-avocado-mustard/70 p-3 rounded-xl text-center">
+                      <p className="text-xs text-[#7C590A] font-bold">
+                        댓글 작성을 위해서는 상단의 [프로필 연동] 버튼을 통해 본인 인증을 먼저 진행해 주세요.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </>

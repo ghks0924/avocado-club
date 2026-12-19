@@ -5,12 +5,12 @@ import {
   CalendarDays,
   ArrowRight,
   MessageSquare,
-  PenSquare,
   Trophy,
   Trash2,
   Send,
   Megaphone,
   Pin,
+  History,
 } from 'lucide-react';
 import { ROLES } from '../constants/roles';
 import { TIERS, TIER_ORDER } from '../constants/tiers';
@@ -55,7 +55,6 @@ export function DashboardView({
   onConfirmPollOption,
   onDeletePoll,
   onNavigateTab,
-  onSelectRecord,
   onSelectGames,
 }) {
   const latestMeeting = recentDailyMeetings[0] || null;
@@ -465,11 +464,11 @@ export function DashboardView({
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={onSelectRecord}
+                onClick={() => onNavigateTab('board')}
                 className="bg-avocado-ivory/15 hover:bg-avocado-ivory/25 border border-avocado-ivory/25 p-3.5 rounded-xl font-bold text-sm flex items-center gap-2.5 transition-colors text-left"
               >
-                <PenSquare className="w-4 h-4 text-avocado-mustard shrink-0" />
-                <span>점수 입력하기</span>
+                <Megaphone className="w-4 h-4 text-avocado-mustard shrink-0" />
+                <span>공지 · 운영규칙</span>
               </button>
               <button
                 type="button"
@@ -485,15 +484,15 @@ export function DashboardView({
                 className="bg-avocado-ivory/15 hover:bg-avocado-ivory/25 border border-avocado-ivory/25 p-3.5 rounded-xl font-bold text-sm flex items-center gap-2.5 transition-colors text-left"
               >
                 <Trophy className="w-4 h-4 text-avocado-mustard shrink-0" />
-                <span>전체 랭킹 보기</span>
+                <span>승급전 보기</span>
               </button>
               <button
                 type="button"
-                onClick={() => onNavigateTab('players')}
+                onClick={() => onNavigateTab('history')}
                 className="bg-avocado-ivory/15 hover:bg-avocado-ivory/25 border border-avocado-ivory/25 p-3.5 rounded-xl font-bold text-sm flex items-center gap-2.5 transition-colors text-left"
               >
-                <Users className="w-4 h-4 text-avocado-mustard shrink-0" />
-                <span>동호회 회원 명단</span>
+                <History className="w-4 h-4 text-avocado-mustard shrink-0" />
+                <span>모임 히스토리</span>
               </button>
             </div>
           </section>
@@ -525,7 +524,7 @@ export function DashboardView({
                       onClick={() => onNavigateTab('hof')}
                       className="text-xs font-extrabold text-avocado-olive hover:underline shrink-0"
                     >
-                      전체 보기 →
+                      승급전 →
                     </button>
                   </div>
 

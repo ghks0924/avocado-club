@@ -1,11 +1,17 @@
 import React from 'react';
-import { Check, Lock, Save, Users } from 'lucide-react';
+import { Check, Lock, Save, Users, Trophy } from 'lucide-react';
 import { ROLES } from '../constants/roles';
 
 export function RecordView({
   authLevel,
   sessionDate,
   setSessionDate,
+  sessionIsPromotion,
+  setSessionIsPromotion,
+  sessionPromotionMonth,
+  setSessionPromotionMonth,
+  sessionPromotionWeek,
+  setSessionPromotionWeek,
   games,
   selectedGameId,
   setSelectedGameId,
@@ -70,9 +76,67 @@ export function RecordView({
               <input
                 type="date"
                 value={sessionDate}
-                onChange={(e) => setSessionDate(e.target.value)}
+                onChange={(e) => {
+                  const nextDate = e.target.value;
+                  setSessionDate(nextDate);
+                  if (nextDate && nextDate.length >= 7) {
+                    setSessionPromotionMonth(nextDate.slice(0, 7));
+                  }
+                }}
                 className="w-full bg-avocado-ivory border-2 border-avocado-sage rounded-xl px-3.5 py-2.5 text-sm font-bold text-avocado-ink focus:outline-none focus:border-avocado-olive cursor-pointer"
               />
+            </div>
+
+            {/* 승급전 여부 & 월/차수 */}
+            <div className="bg-avocado-mustard-soft/75 border-2 border-avocado-mustard/60 rounded-xl p-3.5 space-y-3">
+              <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={sessionIsPromotion}
+                  onChange={(e) => setSessionIsPromotion(e.target.checked)}
+                  className="w-4 h-4 accent-[#546D31]"
+                />
+                <span className="text-xs sm:text-sm font-extrabold text-[#7C590A] flex items-center gap-1.5">
+                  <Trophy className="w-4 h-4 text-[#8B6208]" />
+                  <span>승급전 경기로 기록 (한 달 4회 종합 합산)</span>
+                </span>
+              </label>
+
+              {sessionIsPromotion && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#7C590A] mb-1">
+                      승급전 대상 월
+                    </label>
+                    <input
+                      type="month"
+                      value={sessionPromotionMonth}
+                      onChange={(e) => setSessionPromotionMonth(e.target.value)}
+                      className="w-full bg-avocado-ivory border border-avocado-mustard rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-avocado-ink focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#7C590A] mb-1">
+                      회차 (4회 중)
+                    </label>
+                    <select
+                      value={sessionPromotionWeek}
+                      onChange={(e) =>
+                        setSessionPromotionWeek(
+                          parseInt(e.target.value, 10) || 1
+                        )
+                      }
+                      className="w-full bg-avocado-ivory border border-avocado-mustard rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-avocado-ink focus:outline-none"
+                    >
+                      {[1, 2, 3, 4].map((w) => (
+                        <option key={w} value={w}>
+                          {w}차전
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>

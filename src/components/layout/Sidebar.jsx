@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   LayoutDashboard,
-  PenSquare,
   Trophy,
   Users,
   Gamepad2,
@@ -20,18 +19,16 @@ import { ROLES } from '../../constants/roles';
 const NAV_ITEMS = [
   { id: 'dashboard', label: '대시보드', desc: '모임 현황 요약', icon: LayoutDashboard },
   { id: 'board', label: '게시판', desc: '공지사항 및 운영규칙', icon: Megaphone },
-  { id: 'record', label: '점수 입력', desc: '경기 결과 등록', icon: PenSquare },
-  { id: 'hof', label: '명예의 전당', desc: '종합 랭킹 보드', icon: Trophy },
+  { id: 'hof', label: '승급전', desc: '한 달 4회 종합 순위', icon: Trophy },
   { id: 'players', label: '회원 관리', desc: '부원 명단 및 등급', icon: Users },
   { id: 'games', label: '게임 목록', desc: '보유 보드게임', icon: Gamepad2 },
-  { id: 'history', label: '히스토리', desc: '역대 모임 기록', icon: History },
+  { id: 'history', label: '히스토리', desc: '역대 모임 기록표', icon: History },
   { id: 'security', label: '비밀번호 변경', desc: '개인 보안 설정', icon: KeyRound },
 ];
 
 export function Sidebar({
   activeTab,
   onSelectTab,
-  onSelectRecord,
   onSelectGames,
   currentUser,
   authLevel,
@@ -48,9 +45,7 @@ export function Sidebar({
       ? '구글 시트 연동됨'
       : '로컬 저장 모드';
   const handleNavClick = (id) => {
-    if (id === 'record') {
-      onSelectRecord();
-    } else if (id === 'games') {
+    if (id === 'games') {
       onSelectGames();
     } else {
       onSelectTab(id);

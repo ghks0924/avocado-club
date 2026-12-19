@@ -189,11 +189,21 @@ async function ensureSchema(client) {
           id TEXT PRIMARY KEY,
           date TEXT NOT NULL,
           game_id TEXT NOT NULL,
-          players_json TEXT NOT NULL
+          players_json TEXT NOT NULL,
+          is_promotion INTEGER NOT NULL DEFAULT 0,
+          promotion_month TEXT DEFAULT '',
+          promotion_week INTEGER NOT NULL DEFAULT 0
         )`,
         `CREATE TABLE IF NOT EXISTS comments (
           id TEXT PRIMARY KEY,
           date TEXT NOT NULL,
+          player_id TEXT NOT NULL,
+          text TEXT NOT NULL,
+          timestamp TEXT DEFAULT ''
+        )`,
+        `CREATE TABLE IF NOT EXISTS notice_comments (
+          id TEXT PRIMARY KEY,
+          notice_id TEXT NOT NULL,
           player_id TEXT NOT NULL,
           text TEXT NOT NULL,
           timestamp TEXT DEFAULT ''
@@ -221,6 +231,8 @@ async function ensureSchema(client) {
           games_note TEXT DEFAULT '',
           memo TEXT DEFAULT '',
           attendees_json TEXT DEFAULT '[]',
+          is_promotion INTEGER NOT NULL DEFAULT 0,
+          promotion_week INTEGER NOT NULL DEFAULT 0,
           updated_by TEXT DEFAULT '',
           updated_at TEXT DEFAULT ''
         )`,
@@ -244,12 +256,38 @@ async function ensureSchema(client) {
     }
 
     const nmColsRes = await client.execute('PRAGMA table_info(next_meeting)');
-    const hasAttendeesCol = nmColsRes.rows.some(
-      (r) => r.name === 'attendees_json'
-    );
-    if (!hasAttendeesCol) {
+    const nmColNames = new Set(nmColsRes.rows.map((r) => r.name));
+    if (!nmColNames.has('attendees_json')) {
       await client.execute(
         "ALTER TABLE next_meeting ADD COLUMN attendees_json TEXT DEFAULT '[]'"
+      );
+    }
+    if (!nmColNames.has('is_promotion')) {
+      await client.execute(
+        'ALTER TABLE next_meeting ADD COLUMN is_promotion INTEGER NOT NULL DEFAULT 0'
+      );
+    }
+    if (!nmColNames.has('promotion_week')) {
+      await client.execute(
+        'ALTER TABLE next_meeting ADD COLUMN promotion_week INTEGER NOT NULL DEFAULT 0'
+      );
+    }
+
+    const sessColsRes = await client.execute('PRAGMA table_info(sessions)');
+    const sessColNames = new Set(sessColsRes.rows.map((r) => r.name));
+    if (!sessColNames.has('is_promotion')) {
+      await client.execute(
+        'ALTER TABLE sessions ADD COLUMN is_promotion INTEGER NOT NULL DEFAULT 0'
+      );
+    }
+    if (!sessColNames.has('promotion_month')) {
+      await client.execute(
+        "ALTER TABLE sessions ADD COLUMN promotion_month TEXT DEFAULT ''"
+      );
+    }
+    if (!sessColNames.has('promotion_week')) {
+      await client.execute(
+        'ALTER TABLE sessions ADD COLUMN promotion_week INTEGER NOT NULL DEFAULT 0'
       );
     }
 
@@ -280,16 +318,18 @@ async function handleGet(client, res) {
     sessionsRes,
     commentsRes,
     noticesRes,
+    noticeCommentsRes,
     nextMeetingRes,
     pollRes,
   ] = await client.batch(
     [
       'SELECT id, name, role, join_date, tier FROM players ORDER BY created_at ASC, rowid ASC',
       'SELECT id, name, genre, desc, players_range, best_players, owner, note FROM games ORDER BY sort_order ASC, rowid ASC',
-      'SELECT id, date, game_id, players_json FROM sessions ORDER BY date DESC, rowid DESC',
+      'SELECT id, date, game_id, players_json, is_promotion, promotion_month, promotion_week FROM sessions ORDER BY date DESC, rowid DESC',
       'SELECT id, date, player_id, text, timestamp FROM comments ORDER BY rowid ASC',
       'SELECT id, category, title, content, author_id, author_name, is_pinned, created_at, updated_at FROM notices ORDER BY is_pinned DESC, created_at DESC, rowid DESC',
-      "SELECT date, time, location, games_note, memo, attendees_json, updated_by, updated_at FROM next_meeting WHERE id = 'upcoming'",
+      'SELECT id, notice_id, player_id, text, timestamp FROM notice_comments ORDER BY rowid ASC',
+      "SELECT date, time, location, games_note, memo, attendees_json, is_promotion, promotion_week, updated_by, updated_at FROM next_meeting WHERE id = 'upcoming'",
       'SELECT id, title, options_json, votes_json, status, created_by, created_at FROM meeting_polls ORDER BY rowid DESC LIMIT 1',
     ],
     'read'
@@ -326,6 +366,9 @@ async function handleGet(client, res) {
       date: formatDate(r.date),
       gameId: r.game_id,
       players: parsedPlayers,
+      isPromotion: Boolean(r.is_promotion),
+      promotionMonth: r.promotion_month || '',
+      promotionWeek: Number(r.promotion_week || 0),
     };
   });
 
@@ -349,6 +392,14 @@ async function handleGet(client, res) {
     updatedAt: r.updated_at || '',
   }));
 
+  const noticeComments = noticeCommentsRes.rows.map((r) => ({
+    id: r.id,
+    noticeId: r.notice_id,
+    playerId: r.player_id,
+    text: r.text,
+    timestamp: cleanRemoteTimestamp(r.timestamp),
+  }));
+
   const nmRow = nextMeetingRes.rows[0];
   let parsedAttendees = [];
   if (nmRow?.attendees_json) {
@@ -366,6 +417,8 @@ async function handleGet(client, res) {
         gamesNote: nmRow.games_note || '',
         memo: nmRow.memo || '',
         attendeeIds: Array.isArray(parsedAttendees) ? parsedAttendees : [],
+        isPromotion: Boolean(nmRow.is_promotion),
+        promotionWeek: Number(nmRow.promotion_week || 0),
         updatedBy: nmRow.updated_by || '',
         updatedAt: nmRow.updated_at || '',
       }
@@ -404,6 +457,7 @@ async function handleGet(client, res) {
     sessions,
     comments,
     notices,
+    noticeComments,
     nextMeeting,
     meetingPoll,
   });
@@ -575,13 +629,17 @@ async function handlePost(client, req, res) {
         return res.status(400).json({ success: false, error: 'Invalid session payload' });
       }
       await client.execute({
-        sql: `INSERT OR REPLACE INTO sessions (id, date, game_id, players_json)
-              VALUES (?, ?, ?, ?)`,
+        sql: `INSERT OR REPLACE INTO sessions
+              (id, date, game_id, players_json, is_promotion, promotion_month, promotion_week)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`,
         args: [
           String(s.id),
           formatDate(s.date) || '',
           String(s.gameId || ''),
           JSON.stringify(Array.isArray(s.players) ? s.players : []),
+          s.isPromotion ? 1 : 0,
+          String(s.promotionMonth || ''),
+          Number(s.promotionWeek || 0),
         ],
       });
       return res.status(200).json({ success: true });
@@ -669,9 +727,40 @@ async function handlePost(client, req, res) {
     }
 
     case 'DELETE_NOTICE': {
+      const noticeId = String(body.noticeId || '');
+      await client.batch(
+        [
+          { sql: 'DELETE FROM notices WHERE id = ?', args: [noticeId] },
+          { sql: 'DELETE FROM notice_comments WHERE notice_id = ?', args: [noticeId] },
+        ],
+        'write'
+      );
+      return res.status(200).json({ success: true });
+    }
+
+    case 'ADD_NOTICE_COMMENT': {
+      const c = body.comment;
+      if (!c?.id || !body.noticeId) {
+        return res.status(400).json({ success: false, error: 'Invalid notice comment payload' });
+      }
       await client.execute({
-        sql: 'DELETE FROM notices WHERE id = ?',
-        args: [String(body.noticeId || '')],
+        sql: `INSERT OR REPLACE INTO notice_comments (id, notice_id, player_id, text, timestamp)
+              VALUES (?, ?, ?, ?, ?)`,
+        args: [
+          String(c.id),
+          String(body.noticeId),
+          String(c.playerId || ''),
+          String(c.text || ''),
+          cleanRemoteTimestamp(c.timestamp),
+        ],
+      });
+      return res.status(200).json({ success: true });
+    }
+
+    case 'DELETE_NOTICE_COMMENT': {
+      await client.execute({
+        sql: 'DELETE FROM notice_comments WHERE id = ?',
+        args: [String(body.commentId || '')],
       });
       return res.status(200).json({ success: true });
     }
@@ -683,8 +772,8 @@ async function handlePost(client, req, res) {
       );
       await client.execute({
         sql: `INSERT OR REPLACE INTO next_meeting
-              (id, date, time, location, games_note, memo, attendees_json, updated_by, updated_at)
-              VALUES ('upcoming', ?, ?, ?, ?, ?, ?, ?, ?)`,
+              (id, date, time, location, games_note, memo, attendees_json, is_promotion, promotion_week, updated_by, updated_at)
+              VALUES ('upcoming', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           String(nm.date || ''),
           String(nm.time || ''),
@@ -692,6 +781,8 @@ async function handlePost(client, req, res) {
           String(nm.gamesNote || ''),
           String(nm.memo || ''),
           attendeesJson,
+          nm.isPromotion ? 1 : 0,
+          Number(nm.promotionWeek || 0),
           String(nm.updatedBy || ''),
           String(nm.updatedAt || ''),
         ],

@@ -41,6 +41,10 @@ import {
   filterSessionsBySeason,
   computeSeasonTierMap,
   getSeasonLabel,
+  getCurrentMonthKey,
+  getAvailablePromotionMonths,
+  computeMonthlyPromotionBoard,
+  getMonthLabel,
 } from '../utils/seasonUtils';
 import { isTierEligibleRole } from '../constants/tiers';
 
@@ -96,6 +100,10 @@ export function useClubData() {
     safeParseStorage(STORAGE_KEYS.NOTICES, [])
   );
 
+  const [noticeComments, setNoticeComments] = useState(() =>
+    safeParseStorage(STORAGE_KEYS.NOTICE_COMMENTS, {})
+  );
+
   const [nextMeeting, setNextMeeting] = useState(() =>
     safeParseStorage(STORAGE_KEYS.NEXT_MEETING, null)
   );
@@ -112,6 +120,9 @@ export function useClubData() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [gameSubTab, setGameSubTab] = useState('list');
   const [selectedSeason, setSelectedSeason] = useState(() => getCurrentSeasonKey());
+  const [selectedPromotionMonth, setSelectedPromotionMonth] = useState(() =>
+    getCurrentMonthKey()
+  );
   const [syncMode, setSyncMode] = useState(() => (API_URL ? 'sheets' : 'local'));
   const [isLoading, setIsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
@@ -195,6 +206,11 @@ export function useClubData() {
   const [playCount, setPlayCount] = useState(1);
   const [activeRound, setActiveRound] = useState(0);
   const [roundScores, setRoundScores] = useState({});
+  const [sessionIsPromotion, setSessionIsPromotion] = useState(false);
+  const [sessionPromotionMonth, setSessionPromotionMonth] = useState(() =>
+    getCurrentMonthKey()
+  );
+  const [sessionPromotionWeek, setSessionPromotionWeek] = useState(1);
 
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
@@ -286,6 +302,20 @@ export function useClubData() {
       if (Array.isArray(data.notices)) {
         setNotices(data.notices);
       }
+      if (Array.isArray(data.noticeComments)) {
+        const groupedNoticeComments = {};
+        data.noticeComments.forEach((c) => {
+          if (!c.noticeId) return;
+          if (!groupedNoticeComments[c.noticeId]) {
+            groupedNoticeComments[c.noticeId] = [];
+          }
+          groupedNoticeComments[c.noticeId].push({
+            ...c,
+            timestamp: cleanRemoteTimestamp(c.timestamp),
+          });
+        });
+        setNoticeComments(groupedNoticeComments);
+      }
       if (data.nextMeeting !== undefined) {
         setNextMeeting(data.nextMeeting);
       }
@@ -373,6 +403,13 @@ export function useClubData() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.NOTICES, JSON.stringify(notices));
   }, [notices]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      STORAGE_KEYS.NOTICE_COMMENTS,
+      JSON.stringify(noticeComments)
+    );
+  }, [noticeComments]);
 
   useEffect(() => {
     localStorage.setItem(
@@ -857,6 +894,11 @@ export function useClubData() {
       date: sessionDate,
       gameId: selectedGameId,
       players: finalPlayersResult,
+      isPromotion: Boolean(sessionIsPromotion),
+      promotionMonth: sessionIsPromotion
+        ? sessionPromotionMonth || formatDate(sessionDate).slice(0, 7)
+        : '',
+      promotionWeek: sessionIsPromotion ? Number(sessionPromotionWeek || 1) : 0,
     };
 
     setSessions([newSession, ...sessions]);
@@ -864,8 +906,18 @@ export function useClubData() {
     setRoundScores({});
     setPlayCount(1);
     setActiveRound(0);
-    setActiveTab('dashboard');
-    showToast('💾 경기 전적이 정상 등록되었습니다.');
+    if (newSession.isPromotion) {
+      setSelectedPromotionMonth(newSession.promotionMonth);
+      setActiveTab('hof');
+    } else {
+      setActiveTab('dashboard');
+    }
+    setSessionIsPromotion(false);
+    showToast(
+      newSession.isPromotion
+        ? `🏆 승급전 ${newSession.promotionWeek}차전 점수가 등록되었습니다!`
+        : '💾 경기 전적이 정상 등록되었습니다.'
+    );
 
     sendRemoteUpdate('ADD_SESSION', { session: newSession });
   };
@@ -1022,11 +1074,60 @@ export function useClubData() {
       `'${notice.title}' 글을 정말 삭제하시겠습니까?`,
       () => {
         setNotices((prev) => prev.filter((item) => item.id !== notice.id));
+        setNoticeComments((prev) => {
+          const next = { ...prev };
+          delete next[notice.id];
+          return next;
+        });
         sendRemoteUpdate('DELETE_NOTICE', { noticeId: notice.id });
         showToast('🗑️ 게시글이 삭제되었습니다.');
         if (onDeleted) onDeleted();
       }
     );
+  };
+
+  const handleAddNoticeComment = (noticeId, text) => {
+    if (!currentUserId) {
+      showToast('⚠️ 댓글 작성 전에 먼저 상단에서 [프로필 연동]을 완료해주세요.');
+      return false;
+    }
+    const cleanText = (text || '').trim();
+    if (!cleanText) return false;
+
+    const newComment = {
+      id: `nc_${Date.now()}`,
+      noticeId,
+      playerId: currentUserId,
+      text: cleanText,
+      timestamp: new Date().toLocaleTimeString('ko-KR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+
+    setNoticeComments((prev) => ({
+      ...prev,
+      [noticeId]: [...(prev[noticeId] || []), newComment],
+    }));
+
+    sendRemoteUpdate('ADD_NOTICE_COMMENT', { noticeId, comment: newComment });
+    showToast('💬 게시판 댓글이 등록되었습니다.');
+    return true;
+  };
+
+  const handleDeleteNoticeComment = (noticeId, commentId) => {
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 준회원 이하는 댓글을 삭제할 수 없습니다.');
+      return;
+    }
+    triggerConfirm('댓글 삭제', '정말로 이 댓글을 삭제하시겠습니까?', () => {
+      setNoticeComments((prev) => ({
+        ...prev,
+        [noticeId]: (prev[noticeId] || []).filter((c) => c.id !== commentId),
+      }));
+      sendRemoteUpdate('DELETE_NOTICE_COMMENT', { commentId });
+      showToast('🗑️ 댓글이 삭제되었습니다.');
+    });
   };
 
   const handleSaveNextMeeting = (formValues) => {
@@ -1044,6 +1145,10 @@ export function useClubData() {
       attendeeIds: Array.isArray(formValues.attendeeIds)
         ? formValues.attendeeIds
         : [],
+      isPromotion: Boolean(formValues.isPromotion),
+      promotionWeek: formValues.isPromotion
+        ? Number(formValues.promotionWeek || 1)
+        : 0,
       updatedBy: author?.name || '회원',
       updatedAt: new Date().toISOString(),
     };
@@ -1103,13 +1208,22 @@ export function useClubData() {
       players.some((p) => p.id === id)
     );
 
-    if (meetingData?.date) {
-      setSessionDate(formatDate(meetingData.date));
-    }
+    const targetDate = meetingData?.date
+      ? formatDate(meetingData.date)
+      : new Date().toISOString().split('T')[0];
+
+    setSessionDate(targetDate);
     setSelectedPlayers(validAttendeeIds);
     setRoundScores({});
     setPlayCount(1);
     setActiveRound(0);
+
+    const isPromo = Boolean(meetingData?.isPromotion);
+    setSessionIsPromotion(isPromo);
+    setSessionPromotionMonth(
+      meetingData?.promotionMonth || targetDate.slice(0, 7) || getCurrentMonthKey()
+    );
+    setSessionPromotionWeek(Number(meetingData?.promotionWeek || 1));
 
     if (meetingData?.gamesNote) {
       const matchedGame = games.find((g) =>
@@ -1126,6 +1240,28 @@ export function useClubData() {
         ? `✏️ 모임 일정(${validAttendeeIds.length}명)이 점수 입력에 연결되었습니다.`
         : '✏️ 모임 날짜가 점수 입력에 연결되었습니다. 참석 멤버를 선택해 주세요.'
     );
+  };
+
+  const handleStartPromotionRound = (monthKey, weekNum) => {
+    if (authLevel === 'GUEST') {
+      setFunAlertModal({
+        isOpen: true,
+        message:
+          '죄송하지만 준회원 이하 회원은 점수입력을 하실 수 없습니다.\n\n🙏 🙏 🙏\n\n정회원 이상이시라면 모드를 전환해서 사용해주세요.',
+      });
+      return;
+    }
+    const today = new Date().toISOString().split('T')[0];
+    setSessionDate(today);
+    setSelectedPlayers([]);
+    setRoundScores({});
+    setPlayCount(1);
+    setActiveRound(0);
+    setSessionIsPromotion(true);
+    setSessionPromotionMonth(monthKey || getCurrentMonthKey());
+    setSessionPromotionWeek(Number(weekNum || 1));
+    setActiveTab('record');
+    showToast(`🏆 ${getMonthLabel(monthKey)} 승급전 ${weekNum}차전 입력으로 이동합니다.`);
   };
 
   // Meeting Poll Handlers
@@ -1346,6 +1482,56 @@ export function useClubData() {
     );
   };
 
+  const availablePromotionMonths = useMemo(
+    () => getAvailablePromotionMonths(sessions),
+    [sessions]
+  );
+
+  const monthlyPromotionData = useMemo(
+    () =>
+      computeMonthlyPromotionBoard(
+        players,
+        sessions,
+        games,
+        selectedPromotionMonth
+      ),
+    [players, sessions, games, selectedPromotionMonth]
+  );
+
+  const handleApplyPromotionTiers = () => {
+    if (authLevel !== 'ADMIN') {
+      showToast('⚠️ 티어 확정은 운영진 권한이 필요합니다.');
+      return;
+    }
+    if (monthlyPromotionData.promoSessions.length === 0) {
+      showToast('⚠️ 해당 월 승급전 기록이 없어 티어를 확정할 수 없습니다.');
+      return;
+    }
+
+    const monthTitle = getMonthLabel(selectedPromotionMonth);
+    triggerConfirm(
+      '승급전 결과로 유지 등급 확정',
+      `${monthTitle} 승급전 종합 점수 순위(마스터 1·골드 2·실버 2·브론즈 2)를 공식 유지 등급으로 확정 저장할까요?`,
+      () => {
+        const updates = players.map((p) => ({
+          playerId: p.id,
+          tier: monthlyPromotionData.tierMap.get(p.id) || '',
+        }));
+
+        const updateMap = new Map(updates.map((u) => [u.playerId, u.tier]));
+        setPlayers(
+          players.map((p) => ({
+            ...p,
+            tier: updateMap.get(p.id) || '',
+          }))
+        );
+
+        sendRemoteUpdate('APPLY_SEASON_TIERS', { updates });
+        showToast(`🏆 ${monthTitle} 승급전 유지 등급이 확정 저장되었습니다!`);
+      }
+    );
+  };
+
   const recentDailyMeetings = useMemo(
     () => getRecentDailyMeetings(sessions, games),
     [sessions, games]
@@ -1378,6 +1564,7 @@ export function useClubData() {
     sessions,
     comments,
     notices,
+    noticeComments,
     nextMeeting,
     meetingPoll,
     authLevel,
@@ -1396,6 +1583,10 @@ export function useClubData() {
     seasonTierMap,
     currentSeasonKey,
     currentSeasonTierMap,
+    selectedPromotionMonth,
+    setSelectedPromotionMonth,
+    availablePromotionMonths,
+    monthlyPromotionData,
     recentDailyMeetings,
     filteredPlayers,
     fullMemberCount,
@@ -1462,6 +1653,12 @@ export function useClubData() {
     activeRound,
     setActiveRound,
     roundScores,
+    sessionIsPromotion,
+    setSessionIsPromotion,
+    sessionPromotionMonth,
+    setSessionPromotionMonth,
+    sessionPromotionWeek,
+    setSessionPromotionWeek,
 
     // Handlers
     handleAuthToggle,
@@ -1472,6 +1669,7 @@ export function useClubData() {
     handleOpenEditRoleModal,
     handleSaveRole,
     handleApplySeasonTiers,
+    handleApplyPromotionTiers,
     handleDeletePlayer,
     handleAddGame,
     handleOpenEditGameModal,
@@ -1487,9 +1685,12 @@ export function useClubData() {
     handleAddNotice,
     handleUpdateNotice,
     handleDeleteNotice,
+    handleAddNoticeComment,
+    handleDeleteNoticeComment,
     handleSaveNextMeeting,
     handleQuickAddAttendee,
     handleStartSessionFromMeeting,
+    handleStartPromotionRound,
     handleCreateMeetingPoll,
     handleTogglePollVote,
     handleConfirmPollOption,
