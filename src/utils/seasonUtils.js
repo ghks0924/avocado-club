@@ -146,7 +146,6 @@ export function computeMonthlyPromotionBoard(players, sessions, games, monthKey)
       if (!entry) return;
       const pts = parseFloat(sp.points) || 0;
       entry.roundScores[week] = (entry.roundScores[week] ?? 0) + pts;
-      entry.totalPoints += pts;
       entry.playCount += 1;
       entry.totalRank += sp.rank || 0;
       if (sp.rank === 1) entry.wins += 1;
@@ -154,11 +153,32 @@ export function computeMonthlyPromotionBoard(players, sessions, games, monthKey)
   });
 
   const ranked = Object.values(board)
-    .map((entry) => ({
-      ...entry,
-      roundsPlayed: [1, 2, 3, 4].filter((w) => entry.roundScores[w] !== null)
-        .length,
-    }))
+    .map((entry) => {
+      const playedWeeks = [1, 2, 3, 4].filter(
+        (w) => entry.roundScores[w] !== null
+      );
+      const sortedWeeksDesc = [...playedWeeks].sort((a, b) => {
+        const diff = entry.roundScores[b] - entry.roundScores[a];
+        return diff !== 0 ? diff : a - b;
+      });
+      const countedSet = new Set(sortedWeeksDesc.slice(0, 3));
+      const countedWeeks = {
+        1: countedSet.has(1),
+        2: countedSet.has(2),
+        3: countedSet.has(3),
+        4: countedSet.has(4),
+      };
+      const bestThreeTotal = sortedWeeksDesc
+        .slice(0, 3)
+        .reduce((sum, w) => sum + (entry.roundScores[w] || 0), 0);
+
+      return {
+        ...entry,
+        totalPoints: bestThreeTotal,
+        countedWeeks,
+        roundsPlayed: playedWeeks.length,
+      };
+    })
     .sort((a, b) => {
       if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
       if (b.wins !== a.wins) return b.wins - a.wins;
