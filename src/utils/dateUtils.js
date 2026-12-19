@@ -43,3 +43,42 @@ export function cleanRemoteTimestamp(rawTimestamp) {
   }
   return cleanTimestamp;
 }
+
+/**
+ * YYYY-MM-DD 모임 날짜 기준 오늘과의 D-Day 정보를 계산합니다.
+ */
+export function getMeetingDDayInfo(dateStr) {
+  const normalized = formatDate(dateStr);
+  if (!normalized) return null;
+  const parts = normalized.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+
+  const [y, m, d] = parts;
+  const target = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((target.getTime() - today.getTime()) / 86400000);
+
+  if (diffDays === 0) {
+    return {
+      diffDays: 0,
+      label: 'D-DAY',
+      subText: '오늘 모임!',
+      status: 'today',
+    };
+  }
+  if (diffDays > 0) {
+    return {
+      diffDays,
+      label: `D-${diffDays}`,
+      subText: `${diffDays}일 남음`,
+      status: diffDays <= 3 ? 'soon' : 'upcoming',
+    };
+  }
+  return {
+    diffDays,
+    label: `D+${Math.abs(diffDays)}`,
+    subText: `${Math.abs(diffDays)}일 지남`,
+    status: 'past',
+  };
+}

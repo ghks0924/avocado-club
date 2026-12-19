@@ -16,6 +16,7 @@ import {
   MEETING_TIME_OPTIONS,
   MEETING_LOCATION_OPTIONS,
 } from '../../constants/board';
+import { getMeetingDDayInfo } from '../../utils/dateUtils';
 
 export function NextMeetingCard({
   nextMeeting,
@@ -115,14 +116,32 @@ export function NextMeetingCard({
         savedAttendees.length > 0)
   );
 
+  const ddayInfo = getMeetingDDayInfo(nextMeeting?.date);
+
   return (
-    <section className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl shadow-poster overflow-hidden">
+    <section
+      id="next-meeting-card"
+      className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl shadow-poster overflow-hidden"
+    >
       <div className="px-6 py-3.5 bg-avocado-mustard-soft border-b-2 border-avocado-mustard/60 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <CalendarDays className="w-4 h-4 text-[#8B6208]" />
           <h2 className="font-display text-lg text-avocado-ink">
             다음 모임 일정
           </h2>
+          {ddayInfo && !isEditing && (
+            <span
+              className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tabular-nums ${
+                ddayInfo.status === 'today'
+                  ? 'bg-rose-600 text-white'
+                  : ddayInfo.status === 'past'
+                  ? 'bg-avocado-paper text-avocado-muted border border-avocado-sage'
+                  : 'bg-avocado-olive text-avocado-mustard'
+              }`}
+            >
+              {ddayInfo.label}
+            </span>
+          )}
           {nextMeeting?.isPromotion && !isEditing && (
             <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-avocado-olive text-avocado-ivory">
               <Trophy className="w-3 h-3 text-avocado-mustard" />

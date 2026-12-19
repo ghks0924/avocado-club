@@ -81,89 +81,94 @@ export function GamesView({
         </div>
       </section>
 
-      {/* Sub-tab 1: Games Grid */}
+      {/* Sub-tab 1: Games Table View */}
       {gameSubTab === 'list' && (
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
-          {games.map((g) => (
-            <div
-              key={g.id}
-              className="bg-avocado-ivory border-2 border-avocado-sage p-5 rounded-2xl shadow-poster hover:border-avocado-olive transition-all flex flex-col justify-between gap-4"
-            >
-              <div>
-                <div className="flex justify-between items-start gap-2">
-                  <div className="min-w-0">
-                    <h3 className="font-display text-xl text-avocado-ink truncate">
-                      {g.name}
-                    </h3>
-                    <span className="text-xs bg-avocado-sage-soft text-avocado-olive-dark px-2.5 py-0.5 rounded-full border border-avocado-sage font-extrabold mt-1 inline-block">
-                      {g.genre || '전략'}
-                    </span>
-                  </div>
-
+        <section className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl overflow-hidden shadow-poster">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-avocado-cream/90 text-avocado-muted text-xs border-b-2 border-avocado-sage/70">
+                  <th className="py-3.5 px-4 font-extrabold whitespace-nowrap">게임명</th>
+                  <th className="py-3.5 px-3 font-extrabold whitespace-nowrap">장르</th>
+                  <th className="py-3.5 px-3 font-extrabold text-center whitespace-nowrap">가능 인원</th>
+                  <th className="py-3.5 px-3 font-extrabold text-center whitespace-nowrap">추천 인원</th>
+                  <th className="py-3.5 px-3 font-extrabold whitespace-nowrap">소유 / 보관</th>
+                  <th className="py-3.5 px-4 font-extrabold min-w-[240px]">설명 및 비고</th>
                   {authLevel !== 'GUEST' && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onOpenEditGameModal(g)}
-                        className="text-xs text-avocado-olive-dark font-bold bg-avocado-sage-soft hover:bg-avocado-sage/60 px-2 py-1 rounded-lg border border-avocado-sage inline-flex items-center gap-1 transition-colors"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span>수정</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteGame(g)}
-                        className="text-xs text-rose-600 font-bold hover:bg-rose-50 px-2 py-1 rounded-lg inline-flex items-center gap-1 transition-colors"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        <span>삭제</span>
-                      </button>
-                    </div>
+                    <th className="py-3.5 px-4 font-extrabold text-right whitespace-nowrap">관리</th>
                   )}
-                </div>
-
-                <p className="text-xs sm:text-sm text-avocado-ink/80 mt-3 leading-relaxed line-clamp-3">
-                  {g.desc}
-                </p>
-              </div>
-
-              <div className="space-y-2.5 pt-3 border-t border-avocado-sage/60">
-                <div className="grid grid-cols-3 gap-1.5 text-xs bg-avocado-cream/85 border border-avocado-sage/70 p-2.5 rounded-xl text-center">
-                  <div>
-                    <span className="text-avocado-muted block font-bold text-[10px]">
-                      가능 인원
-                    </span>
-                    <span className="font-extrabold text-avocado-ink tabular-nums">
-                      {g.playersRange || '-'}인
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-avocado-muted block font-bold text-[10px]">
-                      추천 인원
-                    </span>
-                    <span className="font-extrabold text-avocado-olive tabular-nums">
-                      {g.bestPlayers || '-'}인
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-avocado-muted block font-bold text-[10px]">
-                      소유/보관
-                    </span>
-                    <span className="font-extrabold text-avocado-ink truncate block">
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-avocado-sage/50 text-sm">
+                {games.map((g) => (
+                  <tr
+                    key={g.id}
+                    className="hover:bg-avocado-paper/45 transition-colors align-top"
+                  >
+                    <td className="py-3.5 px-4 font-extrabold text-avocado-ink whitespace-nowrap">
+                      {g.name}
+                    </td>
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <span className="text-xs bg-avocado-sage-soft text-avocado-olive-dark px-2.5 py-0.5 rounded-full border border-avocado-sage font-extrabold inline-block">
+                        {g.genre || '전략'}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-3 text-center font-bold text-avocado-ink whitespace-nowrap tabular-nums">
+                      {g.playersRange ? `${g.playersRange}인` : '-'}
+                    </td>
+                    <td className="py-3.5 px-3 text-center font-extrabold text-avocado-olive whitespace-nowrap tabular-nums">
+                      {g.bestPlayers ? `${g.bestPlayers}인` : '-'}
+                    </td>
+                    <td className="py-3.5 px-3 font-bold text-avocado-ink/85 whitespace-nowrap">
                       {g.owner || '동아리'}
-                    </span>
-                  </div>
-                </div>
+                    </td>
+                    <td className="py-3.5 px-4 text-xs sm:text-sm text-avocado-ink/85 leading-relaxed">
+                      <p>{g.desc || '-'}</p>
+                      {g.note && (
+                        <div className="mt-1.5 inline-flex items-center gap-1 text-xs text-[#7C590A] bg-avocado-mustard-soft border border-avocado-mustard/60 px-2.5 py-0.5 rounded-lg font-semibold">
+                          <Lightbulb className="w-3 h-3 shrink-0" />
+                          <span>{g.note}</span>
+                        </div>
+                      )}
+                    </td>
+                    {authLevel !== 'GUEST' && (
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onOpenEditGameModal(g)}
+                            className="text-xs text-avocado-olive-dark font-bold bg-avocado-sage-soft hover:bg-avocado-sage/60 px-2.5 py-1 rounded-lg border border-avocado-sage inline-flex items-center gap-1 transition-colors"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>수정</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteGame(g)}
+                            className="text-xs text-rose-600 font-bold hover:bg-rose-50 px-2 py-1 rounded-lg inline-flex items-center gap-1 transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>삭제</span>
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
 
-                {g.note && (
-                  <div className="text-xs text-[#7C590A] bg-avocado-mustard-soft border border-avocado-mustard/60 px-3 py-1.5 rounded-xl flex items-center gap-1.5 font-semibold">
-                    <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{g.note}</span>
-                  </div>
+                {games.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={authLevel !== 'GUEST' ? 7 : 6}
+                      className="py-12 text-center text-sm font-bold text-avocado-muted"
+                    >
+                      등록된 보드게임이 없습니다. 새 게임을 추가해 보세요!
+                    </td>
+                  </tr>
                 )}
-              </div>
-            </div>
-          ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
