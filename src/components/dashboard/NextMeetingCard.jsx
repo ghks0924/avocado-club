@@ -9,6 +9,7 @@ import {
   UserPlus,
   Check,
   PenSquare,
+  Trophy,
 } from 'lucide-react';
 import { ROLES } from '../../constants/roles';
 import {
@@ -34,6 +35,8 @@ export function NextMeetingCard({
     gamesNote: '',
     memo: '',
     attendeeIds: [],
+    isPromotion: false,
+    promotionWeek: 1,
   });
 
   const openEditor = () => {
@@ -50,6 +53,8 @@ export function NextMeetingCard({
       attendeeIds: Array.isArray(nextMeeting?.attendeeIds)
         ? nextMeeting.attendeeIds
         : [],
+      isPromotion: Boolean(nextMeeting?.isPromotion),
+      promotionWeek: Number(nextMeeting?.promotionWeek || 1),
     });
     setQuickName('');
     setQuickRole('GUEST');
@@ -110,6 +115,12 @@ export function NextMeetingCard({
           <h2 className="font-display text-lg text-avocado-ink">
             다음 모임 일정
           </h2>
+          {nextMeeting?.isPromotion && !isEditing && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-avocado-olive text-avocado-ivory">
+              <Trophy className="w-3 h-3 text-avocado-mustard" />
+              <span>승급전 {nextMeeting.promotionWeek || 1}차전</span>
+            </span>
+          )}
           {savedAttendees.length > 0 && !isEditing && (
             <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/85 border border-avocado-mustard/70 text-[#7C590A] tabular-nums">
               참석 {savedAttendees.length}명
@@ -228,6 +239,46 @@ export function NextMeetingCard({
                   className="w-full bg-avocado-cream border-2 border-avocado-sage rounded-xl px-3 py-2 text-sm font-semibold text-avocado-ink focus:outline-none focus:border-avocado-olive"
                 />
               </div>
+            </div>
+
+            {/* 승급전 여부 체크박스 */}
+            <div className="bg-avocado-mustard-soft/75 border-2 border-avocado-mustard/60 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={form.isPromotion}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      isPromotion: e.target.checked,
+                    }))
+                  }
+                  className="w-4 h-4 accent-[#546D31]"
+                />
+                <span className="text-xs sm:text-sm font-extrabold text-[#7C590A] flex items-center gap-1.5">
+                  <Trophy className="w-4 h-4 text-[#8B6208]" />
+                  <span>승급전 모임으로 진행 (한 달 4회 합산 반영)</span>
+                </span>
+              </label>
+
+              {form.isPromotion && (
+                <select
+                  value={form.promotionWeek}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      promotionWeek: parseInt(e.target.value, 10) || 1,
+                    }))
+                  }
+                  className="bg-avocado-ivory border border-avocado-mustard rounded-lg px-3 py-1.5 text-xs font-extrabold text-avocado-ink focus:outline-none"
+                >
+                  {[1, 2, 3, 4].map((w) => (
+                    <option key={w} value={w}>
+                      {w}차전 (4회 중 {w}번째)
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {/* Attendee Multi-Select + Quick New Member Input */}

@@ -85,7 +85,6 @@ export default function App() {
           club.setActiveTab(tab);
           club.setActiveCommentDate(null);
         }}
-        onSelectRecord={club.handleRecordTabSelect}
         onSelectGames={handleSelectGames}
         currentUser={club.currentUser}
         authLevel={club.authLevel}
@@ -100,7 +99,6 @@ export default function App() {
         <TopHeader
           activeTab={club.activeTab}
           onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
-          onSelectRecord={club.handleRecordTabSelect}
           currentUser={club.currentUser}
           authLevel={club.authLevel}
           onAuthToggle={club.handleAuthToggle}
@@ -137,7 +135,6 @@ export default function App() {
               onConfirmPollOption={club.handleConfirmPollOption}
               onDeletePoll={club.handleDeleteMeetingPoll}
               onNavigateTab={club.setActiveTab}
-              onSelectRecord={club.handleRecordTabSelect}
               onSelectGames={handleSelectGames}
             />
           )}
@@ -145,11 +142,15 @@ export default function App() {
           {club.activeTab === 'board' && (
             <BoardView
               notices={club.notices}
+              noticeComments={club.noticeComments}
+              players={club.players}
               authLevel={club.authLevel}
               currentUserId={club.currentUserId}
               onAddNotice={club.handleAddNotice}
               onUpdateNotice={club.handleUpdateNotice}
               onDeleteNotice={club.handleDeleteNotice}
+              onAddNoticeComment={club.handleAddNoticeComment}
+              onDeleteNoticeComment={club.handleDeleteNoticeComment}
               onAuthToggle={club.handleAuthToggle}
             />
           )}
@@ -159,6 +160,12 @@ export default function App() {
               authLevel={club.authLevel}
               sessionDate={club.sessionDate}
               setSessionDate={club.setSessionDate}
+              sessionIsPromotion={club.sessionIsPromotion}
+              setSessionIsPromotion={club.setSessionIsPromotion}
+              sessionPromotionMonth={club.sessionPromotionMonth}
+              setSessionPromotionMonth={club.setSessionPromotionMonth}
+              sessionPromotionWeek={club.sessionPromotionWeek}
+              setSessionPromotionWeek={club.setSessionPromotionWeek}
               games={club.games}
               selectedGameId={club.selectedGameId}
               setSelectedGameId={club.setSelectedGameId}
@@ -182,6 +189,12 @@ export default function App() {
 
           {club.activeTab === 'hof' && (
             <HallOfFameView
+              selectedPromotionMonth={club.selectedPromotionMonth}
+              setSelectedPromotionMonth={club.setSelectedPromotionMonth}
+              availablePromotionMonths={club.availablePromotionMonths}
+              monthlyPromotionData={club.monthlyPromotionData}
+              onStartPromotionRound={club.handleStartPromotionRound}
+              onApplyPromotionTiers={club.handleApplyPromotionTiers}
               seasonLeaderboardData={club.seasonLeaderboardData}
               availableSeasonKeys={club.availableSeasonKeys}
               selectedSeason={club.selectedSeason}
@@ -242,6 +255,7 @@ export default function App() {
           {club.activeTab === 'history' && (
             <HistoryView
               recentDailyMeetings={club.recentDailyMeetings}
+              nextMeeting={club.nextMeeting}
               players={club.players}
               comments={club.comments}
               activeCommentDate={club.activeCommentDate}
@@ -253,6 +267,7 @@ export default function App() {
               onAddComment={club.handleAddComment}
               onDeleteComment={club.handleDeleteComment}
               onDeleteDailySessions={club.handleDeleteDailySessions}
+              onStartSessionFromMeeting={club.handleStartSessionFromMeeting}
             />
           )}
 

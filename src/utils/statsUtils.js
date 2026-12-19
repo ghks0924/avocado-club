@@ -10,10 +10,18 @@ export function getRecentDailyMeetings(sessions, games) {
         date,
         gameIds: new Set(),
         playerPoints: {},
+        hasPromotion: false,
+        promotionWeeks: new Set(),
       };
     }
 
     dailyGroups[date].gameIds.add(session.gameId);
+    if (session.isPromotion) {
+      dailyGroups[date].hasPromotion = true;
+      if (session.promotionWeek) {
+        dailyGroups[date].promotionWeeks.add(Number(session.promotionWeek));
+      }
+    }
 
     session.players.forEach((sp) => {
       if (!dailyGroups[date].playerPoints[sp.playerId]) {
@@ -49,6 +57,8 @@ export function getRecentDailyMeetings(sessions, games) {
           (gId) => games.find((g) => g.id === gId)?.name || '기타'
         ),
         players: rankedPlayers,
+        hasPromotion: group.hasPromotion,
+        promotionWeeks: Array.from(group.promotionWeeks).sort((a, b) => a - b),
       };
     })
     .sort((a, b) => new Date(b.date) - new Date(a.date));

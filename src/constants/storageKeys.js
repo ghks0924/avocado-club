@@ -3,6 +3,7 @@ export const STORAGE_KEYS = {
   GAMES: 'bg_games',
   SESSIONS: 'bg_sessions',
   COMMENTS: 'bg_comments',
+  NOTICE_COMMENTS: 'bg_notice_comments',
   NOTICES: 'bg_notices',
   NEXT_MEETING: 'bg_next_meeting',
   MEETING_POLL: 'bg_meeting_poll',

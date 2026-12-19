@@ -1,5 +1,5 @@
 import React from 'react';
-import { Menu, PenSquare, UserCheck, UserCircle } from 'lucide-react';
+import { Menu, UserCheck, UserCircle } from 'lucide-react';
 import { ROLES } from '../../constants/roles';
 
 const TAB_TITLES = {
@@ -16,8 +16,8 @@ const TAB_TITLES = {
     subtitle: '플레이한 게임과 참가 멤버별 회차 점수를 기록하고 합산합니다.',
   },
   hof: {
-    title: '명예의 전당',
-    subtitle: '전체 모임 결과를 반영한 아보카도 공식 누적 랭킹입니다.',
+    title: '승급전',
+    subtitle: '한 달 4회 승급전 모임 종합 점수 및 시즌 티어 현황입니다.',
   },
   players: {
     title: '회원 관리',
@@ -40,7 +40,6 @@ const TAB_TITLES = {
 export function TopHeader({
   activeTab,
   onOpenMobileMenu,
-  onSelectRecord,
   currentUser,
   authLevel,
   onAuthToggle,
@@ -74,17 +73,6 @@ export function TopHeader({
       </div>
 
       <div className="flex items-center gap-2.5 shrink-0">
-        {activeTab !== 'record' && (
-          <button
-            type="button"
-            onClick={onSelectRecord}
-            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-avocado-olive hover:bg-avocado-olive-dark text-avocado-ivory text-xs font-bold shadow-poster transition-colors"
-          >
-            <PenSquare className="w-4 h-4 text-avocado-mustard" />
-            <span>점수 입력하기</span>
-          </button>
-        )}
-
         <button
           type="button"
           onClick={onAuthToggle}
