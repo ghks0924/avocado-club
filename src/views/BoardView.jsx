@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Megaphone,
   Pin,
@@ -10,12 +10,17 @@ import {
   MessageSquare,
   Send,
 } from 'lucide-react';
-import { ROLES } from '../constants/roles';
 import {
   BOARD_CATEGORIES,
   BOARD_CATEGORY_OPTIONS,
 } from '../constants/board';
 import { formatDate } from '../utils/dateUtils';
+import {
+  hydrateNoticeHtml,
+  stripHtmlToText,
+} from '../utils/richTextUtils';
+import { MemberBadge } from '../components/common/MemberBadge';
+import { NoticeRichEditor } from '../components/board/NoticeRichEditor';
 
 const FILTER_TABS = [
   { key: 'ALL', label: '전체' },
@@ -27,15 +32,18 @@ const FILTER_TABS = [
 export function BoardView({
   notices,
   noticeComments,
+  noticeImagesMap = {},
   players,
   authLevel,
   currentUserId,
   onAddNotice,
   onUpdateNotice,
   onDeleteNotice,
+  onLoadNoticeImages,
   onAddNoticeComment,
   onDeleteNoticeComment,
   onAuthToggle,
+  onNotify,
 }) {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [selectedNoticeId, setSelectedNoticeId] = useState(
@@ -43,6 +51,8 @@ export function BoardView({
   );
   const [mode, setMode] = useState('view'); // 'view' | 'create' | 'edit'
   const [commentInput, setCommentInput] = useState('');
+  const [editorKey, setEditorKey] = useState('init');
+  const pendingImagesRef = useRef({});
   const [formState, setFormState] = useState({
     category: 'NOTICE',
     title: '',
@@ -68,31 +78,45 @@ export function BoardView({
     notices.find((n) => n.id === selectedNoticeId) ||
     null;
 
+  useEffect(() => {
+    if (selectedNotice?.id && selectedNotice?.content) {
+      onLoadNoticeImages?.(selectedNotice.id, selectedNotice.content);
+    }
+  }, [selectedNotice?.id, selectedNotice?.content, onLoadNoticeImages]);
+
   const startCreate = () => {
+    pendingImagesRef.current = {};
     setFormState({
       category: categoryFilter === 'ALL' ? 'NOTICE' : categoryFilter,
       title: '',
       content: '',
       isPinned: false,
     });
+    setEditorKey(`create_${Date.now()}`);
     setMode('create');
   };
 
-  const startEdit = (notice) => {
+  const startEdit = async (notice) => {
+    pendingImagesRef.current = {};
+    const mergedMap =
+      (await onLoadNoticeImages?.(notice.id, notice.content)) || noticeImagesMap;
     setFormState({
       category: notice.category || 'NOTICE',
       title: notice.title,
-      content: notice.content,
+      content: hydrateNoticeHtml(notice.content, mergedMap),
       isPinned: Boolean(notice.isPinned),
     });
+    setEditorKey(`edit_${notice.id}_${Date.now()}`);
     setMode('edit');
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const images = Object.values(pendingImagesRef.current);
     if (mode === 'create') {
-      const createdId = onAddNotice(formState);
+      const createdId = onAddNotice({ ...formState, images });
       if (createdId) {
+        pendingImagesRef.current = {};
         setSelectedNoticeId(createdId);
         setMode('view');
       }
@@ -100,8 +124,10 @@ export function BoardView({
       const ok = onUpdateNotice({
         ...selectedNotice,
         ...formState,
+        images,
       });
       if (ok) {
+        pendingImagesRef.current = {};
         setMode('view');
       }
     }
@@ -216,7 +242,7 @@ export function BoardView({
                     {n.title}
                   </div>
                   <div className="text-xs text-avocado-muted mt-1 flex items-center justify-between gap-2">
-                    <span className="truncate pr-2">{n.content}</span>
+                    <span className="truncate pr-2">{stripHtmlToText(n.content)}</span>
                     <span className="flex items-center gap-2 shrink-0">
                       {(noticeComments?.[n.id]?.length || 0) > 0 && (
                         <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-avocado-olive tabular-nums">
@@ -319,18 +345,21 @@ export function BoardView({
                   <label className="block text-xs font-bold text-avocado-olive mb-1.5">
                     내용
                   </label>
-                  <textarea
-                    required
-                    rows={10}
-                    placeholder="공지사항, 시즌 배점 규칙, 회칙 등 공유할 내용을 자세히 적어주세요."
-                    value={formState.content}
-                    onChange={(e) =>
+                  <NoticeRichEditor
+                    initialHtml={formState.content}
+                    editorKey={editorKey}
+                    onChangeHtml={(html) =>
                       setFormState((prev) => ({
                         ...prev,
-                        content: e.target.value,
+                        content: html,
                       }))
                     }
-                    className="w-full bg-avocado-cream border-2 border-avocado-sage rounded-xl px-4 py-3 text-sm font-medium text-avocado-ink leading-relaxed focus:outline-none focus:border-avocado-olive"
+                    onImageCompressed={(imgObj) => {
+                      if (imgObj?.id && imgObj?.dataUrl) {
+                        pendingImagesRef.current[imgObj.id] = imgObj;
+                      }
+                    }}
+                    onNotify={onNotify}
                   />
                 </div>
 
@@ -415,9 +444,15 @@ export function BoardView({
               </div>
 
               <div className="p-6 space-y-6">
-                <div className="bg-avocado-cream/65 border border-avocado-sage rounded-2xl p-5 text-sm text-avocado-ink leading-relaxed whitespace-pre-wrap min-h-[200px]">
-                  {selectedNotice.content}
-                </div>
+                <div
+                  className="rich-content bg-avocado-cream/65 border border-avocado-sage rounded-2xl p-5 text-sm text-avocado-ink min-h-[200px]"
+                  dangerouslySetInnerHTML={{
+                    __html: hydrateNoticeHtml(
+                      selectedNotice.content,
+                      noticeImagesMap
+                    ),
+                  }}
+                />
 
                 {/* 게시글 댓글 영역 */}
                 <div className="border-t-2 border-avocado-sage/60 pt-5 space-y-3">
@@ -444,15 +479,7 @@ export function BoardView({
                           <div className="flex justify-between items-center mb-1 pr-7">
                             <span className="font-bold text-avocado-ink flex items-center gap-1.5">
                               <span>{writer?.name || '회원'}</span>
-                              {writer && (
-                                <span
-                                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                                    ROLES[writer.role]?.badgeColor
-                                  }`}
-                                >
-                                  {ROLES[writer.role]?.emojiLabel}
-                                </span>
-                              )}
+                              <MemberBadge player={writer} size="xs" />
                             </span>
                             <span className="text-xs text-avocado-muted tabular-nums">
                               {c.timestamp}

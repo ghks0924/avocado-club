@@ -6,7 +6,6 @@ import {
   PenSquare,
   CalendarDays,
 } from 'lucide-react';
-import { ROLES } from '../constants/roles';
 import { TIERS, TIER_ORDER } from '../constants/tiers';
 import {
   getSeasonLabel,
@@ -17,6 +16,7 @@ import {
 } from '../utils/seasonUtils';
 import { AvocadoMascot } from '../components/icons/AvocadoIllustrations';
 import { TierBadge } from '../components/common/TierBadge';
+import { MemberBadge } from '../components/common/MemberBadge';
 import { HistoryView } from './HistoryView';
 
 export function HallOfFameView({
@@ -415,13 +415,7 @@ export function HallOfFameView({
                       <td className="py-3.5 px-4 font-bold text-avocado-ink">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-base">{player.name}</span>
-                          <span
-                            className={`text-xs px-2 py-0.5 rounded-full font-bold ${
-                              ROLES[player.role]?.badgeColor
-                            }`}
-                          >
-                            {ROLES[player.role]?.emojiLabel}
-                          </span>
+                          <MemberBadge player={player} size="sm" />
                         </div>
                       </td>
                       <td className="py-3.5 px-3 text-center">
@@ -532,13 +526,7 @@ export function HallOfFameView({
                       <td className="py-3.5 px-4 font-bold text-avocado-ink">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-base">{player.name}</span>
-                          <span
-                            className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
-                              ROLES[player.role]?.badgeColor
-                            }`}
-                          >
-                            {ROLES[player.role]?.emojiLabel}
-                          </span>
+                          <MemberBadge player={player} size="sm" />
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-center">

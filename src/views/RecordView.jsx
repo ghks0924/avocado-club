@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Check, Lock, Save, Users, Trophy } from 'lucide-react';
-import { ROLES, sortPlayersByRole } from '../constants/roles';
+import { sortPlayersByRole } from '../constants/roles';
+import { MemberBadge, getMemberDisplayInfo } from '../components/common/MemberBadge';
 
 export function RecordView({
   authLevel,
@@ -245,12 +246,8 @@ export function RecordView({
                         <span className="block text-sm font-bold truncate">
                           {p.name}
                         </span>
-                        <span
-                          className={`inline-block mt-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                            ROLES[p.role]?.badgeColor
-                          }`}
-                        >
-                          {ROLES[p.role]?.emojiLabel}
+                        <span className="inline-block mt-0.5">
+                          <MemberBadge player={p} size="xs" />
                         </span>
                       </span>
                       <span
@@ -339,7 +336,7 @@ export function RecordView({
                               {p.name}
                             </div>
                             <div className="text-[11px] text-avocado-muted font-semibold">
-                              {ROLES[p.role]?.emojiLabel}
+                              {getMemberDisplayInfo(p).emojiLabel}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">

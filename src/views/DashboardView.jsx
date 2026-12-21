@@ -11,17 +11,18 @@ import {
   Pin,
   History,
 } from 'lucide-react';
-import { ROLES } from '../constants/roles';
 import { TIERS, TIER_ORDER } from '../constants/tiers';
 import { BOARD_CATEGORIES } from '../constants/board';
 import { getSeasonLabel } from '../utils/seasonUtils';
 import { formatDate } from '../utils/dateUtils';
 import { getLatestMeetingUpToToday } from '../utils/statsUtils';
+import { stripHtmlToText } from '../utils/richTextUtils';
 import {
   AvocadoMascot,
   MeepleIcon,
 } from '../components/icons/AvocadoIllustrations';
 import { TierBadge } from '../components/common/TierBadge';
+import { MemberBadge } from '../components/common/MemberBadge';
 import { NextMeetingCard } from '../components/dashboard/NextMeetingCard';
 import { MeetingPollCard } from '../components/dashboard/MeetingPollCard';
 
@@ -114,7 +115,7 @@ export function DashboardView({
                         </span>
                       </div>
                       <p className="text-xs text-avocado-muted line-clamp-1">
-                        {notice.content}
+                        {stripHtmlToText(notice.content)}
                       </p>
                     </div>
                     <span className="text-[11px] font-semibold text-avocado-muted shrink-0 tabular-nums">
@@ -245,16 +246,7 @@ export function DashboardView({
                                   <td className="py-2.5 px-2 font-bold text-avocado-ink">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <span>{plObj?.name || '탈퇴원'}</span>
-                                      {plObj && (
-                                        <span
-                                          className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
-                                            ROLES[plObj.role]?.badgeColor
-                                          }`}
-                                        >
-                                          {ROLES[plObj.role]?.emojiLabel}
-                                        </span>
-                                      )}
-                                      <TierBadge tier={plObj?.tier} size="xs" />
+                                      <MemberBadge player={plObj} size="xs" />
                                     </div>
                                   </td>
                                   <td className="py-2.5 px-2 text-right pr-3 font-extrabold text-avocado-olive tabular-nums">
@@ -279,15 +271,7 @@ export function DashboardView({
                                 <div className="flex justify-between items-center mb-1 pr-7">
                                   <span className="font-bold text-avocado-ink flex items-center gap-1.5">
                                     <span>{writer?.name || '기타'}</span>
-                                    {writer && (
-                                      <span
-                                        className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                                          ROLES[writer.role]?.badgeColor
-                                        }`}
-                                      >
-                                        {ROLES[writer.role]?.emojiLabel}
-                                      </span>
-                                    )}
+                                    <MemberBadge player={writer} size="xs" />
                                   </span>
                                   <span className="text-xs text-avocado-muted tabular-nums">
                                     {c.timestamp}

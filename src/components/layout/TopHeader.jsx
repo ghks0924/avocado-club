@@ -1,6 +1,6 @@
 import React from 'react';
 import { Menu, UserCheck, UserCircle } from 'lucide-react';
-import { ROLES } from '../../constants/roles';
+import { getMemberDisplayInfo } from '../common/MemberBadge';
 
 const TAB_TITLES = {
   dashboard: {
@@ -91,7 +91,7 @@ export function TopHeader({
           )}
           <span>
             {currentUser
-              ? `${currentUser.name} (${ROLES[currentUser.role]?.label || '회원'})`
+              ? `${currentUser.name} (${getMemberDisplayInfo(currentUser).label})`
               : '프로필 연동'}
           </span>
         </button>

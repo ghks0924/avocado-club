@@ -11,7 +11,8 @@ import {
   PenSquare,
   Trophy,
 } from 'lucide-react';
-import { ROLES, sortPlayersByRole } from '../../constants/roles';
+import { sortPlayersByRole } from '../../constants/roles';
+import { getMemberDisplayInfo } from '../common/MemberBadge';
 import {
   MEETING_TIME_OPTIONS,
   MEETING_LOCATION_OPTIONS,
@@ -339,7 +340,7 @@ export function NextMeetingCard({
                           {p.name}
                         </span>
                         <span className="block text-[10px] text-avocado-muted font-semibold truncate">
-                          {ROLES[p.role]?.emojiLabel}
+                          {getMemberDisplayInfo(p).emojiLabel}
                         </span>
                       </span>
                       <span
@@ -468,7 +469,7 @@ export function NextMeetingCard({
                     >
                       <span>{p.name}</span>
                       <span className="text-[10px] text-avocado-muted">
-                        ({ROLES[p.role]?.label || '회원'})
+                        ({getMemberDisplayInfo(p).label})
                       </span>
                     </span>
                   ))}

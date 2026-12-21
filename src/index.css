@@ -21,6 +21,76 @@
   }
 }
 
+/* Rich text board editor & viewer styles */
+.rich-content {
+  line-height: 1.7;
+  word-break: break-word;
+}
+.rich-content p {
+  margin-bottom: 0.5rem;
+}
+.rich-content p:last-child {
+  margin-bottom: 0;
+}
+.rich-content h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin: 0.75rem 0 0.5rem;
+}
+.rich-content h2 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0.65rem 0 0.4rem;
+}
+.rich-content h3 {
+  font-size: 1.1rem;
+  font-weight: 800;
+  margin: 0.5rem 0 0.35rem;
+}
+.rich-content ul {
+  list-style-type: disc;
+  padding-left: 1.4rem;
+  margin: 0.4rem 0 0.6rem;
+}
+.rich-content ol {
+  list-style-type: decimal;
+  padding-left: 1.4rem;
+  margin: 0.4rem 0 0.6rem;
+}
+.rich-content li {
+  margin-bottom: 0.2rem;
+}
+.rich-content blockquote {
+  border-left: 4px solid #9DB166;
+  padding-left: 0.9rem;
+  color: #5D6652;
+  margin: 0.5rem 0;
+}
+.rich-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 2px solid #D9DEC2;
+  margin: 0.65rem 0;
+  display: block;
+}
+.rich-content img[data-missing='true'] {
+  min-height: 120px;
+  min-width: 220px;
+  background: #F6EED6;
+  border-style: dashed;
+}
+.ProseMirror:focus {
+  outline: none;
+}
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #8A917E;
+  pointer-events: none;
+  height: 0;
+}
+
 /* Subtle custom scrollbars for PC */
 ::-webkit-scrollbar {
   width: 8px;

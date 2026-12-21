@@ -143,15 +143,18 @@ export default function App() {
             <BoardView
               notices={club.notices}
               noticeComments={club.noticeComments}
+              noticeImagesMap={club.noticeImagesMap}
               players={club.players}
               authLevel={club.authLevel}
               currentUserId={club.currentUserId}
               onAddNotice={club.handleAddNotice}
               onUpdateNotice={club.handleUpdateNotice}
               onDeleteNotice={club.handleDeleteNotice}
+              onLoadNoticeImages={club.loadNoticeImages}
               onAddNoticeComment={club.handleAddNoticeComment}
               onDeleteNoticeComment={club.handleDeleteNoticeComment}
               onAuthToggle={club.handleAuthToggle}
+              onNotify={club.showToast}
             />
           )}
 
