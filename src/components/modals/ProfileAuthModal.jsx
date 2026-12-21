@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { KeyRound, UserCheck } from 'lucide-react';
 import { ModalWrapper } from './ModalWrapper';
-import { ROLES } from '../../constants/roles';
+import { getMemberDisplayInfo } from '../common/MemberBadge';
 
 export function ProfileAuthModal({
   profileModal,
@@ -82,7 +82,7 @@ export function ProfileAuthModal({
               <span>연동 프로필</span>
             </span>
             <span className="font-extrabold text-avocado-olive-dark">
-              {currentUser?.name} ({ROLES[currentUser?.role]?.emojiLabel || '게스트'})
+              {currentUser?.name} ({getMemberDisplayInfo(currentUser).emojiLabel})
             </span>
           </div>
 
@@ -195,7 +195,7 @@ export function ProfileAuthModal({
                 <option value="">-- 내 이름 선택 --</option>
                 {players.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({ROLES[p.role]?.emojiLabel || '👤 게스트'})
+                    {p.name} ({getMemberDisplayInfo(p).emojiLabel})
                   </option>
                 ))}
               </select>

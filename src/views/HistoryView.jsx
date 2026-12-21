@@ -9,8 +9,8 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import { ROLES } from '../constants/roles';
 import { formatDate } from '../utils/dateUtils';
+import { MemberBadge } from '../components/common/MemberBadge';
 
 export function HistoryView({
   recentDailyMeetings,
@@ -300,15 +300,7 @@ export function HistoryView({
                                       <div className="flex justify-between items-center mb-1 pr-6">
                                         <span className="font-bold text-avocado-ink flex items-center gap-1.5">
                                           <span>{writer?.name || '기타'}</span>
-                                          {writer && (
-                                            <span
-                                              className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                                                ROLES[writer.role]?.badgeColor
-                                              }`}
-                                            >
-                                              {ROLES[writer.role]?.emojiLabel}
-                                            </span>
-                                          )}
+                                          <MemberBadge player={writer} size="xs" />
                                         </span>
                                         <span className="text-[11px] text-avocado-muted tabular-nums">
                                           {c.timestamp}

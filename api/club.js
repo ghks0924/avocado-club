@@ -223,6 +223,12 @@ async function ensureSchema(client) {
           created_at TEXT NOT NULL,
           updated_at TEXT DEFAULT ''
         )`,
+        `CREATE TABLE IF NOT EXISTS notice_images (
+          id TEXT PRIMARY KEY,
+          notice_id TEXT NOT NULL,
+          data_url TEXT NOT NULL,
+          created_at TEXT DEFAULT ''
+        )`,
         `CREATE TABLE IF NOT EXISTS next_meeting (
           id TEXT PRIMARY KEY,
           date TEXT DEFAULT '',
@@ -311,7 +317,44 @@ async function ensureSchema(client) {
   return initPromise;
 }
 
-async function handleGet(client, res) {
+function extractNoticeImageIds(html = '') {
+  const ids = [];
+  const regex = /data-image-id=["']([a-zA-Z0-9_-]+)["']/g;
+  let match;
+  while ((match = regex.exec(String(html || ''))) !== null) {
+    if (match[1] && !ids.includes(match[1])) {
+      ids.push(match[1]);
+    }
+  }
+  return ids;
+}
+
+async function handleGet(client, req, res) {
+  let noticeImagesFor = req?.query?.noticeImagesFor || '';
+  if (!noticeImagesFor && req?.url) {
+    try {
+      const parsed = new URL(req.url, 'http://localhost');
+      noticeImagesFor = parsed.searchParams.get('noticeImagesFor') || '';
+    } catch {
+      noticeImagesFor = '';
+    }
+  }
+
+  if (noticeImagesFor) {
+    const imgRes = await client.execute({
+      sql: 'SELECT id, notice_id, data_url FROM notice_images WHERE notice_id = ? ORDER BY rowid ASC',
+      args: [String(noticeImagesFor)],
+    });
+    return res.status(200).json({
+      success: true,
+      images: imgRes.rows.map((r) => ({
+        id: r.id,
+        noticeId: r.notice_id,
+        dataUrl: r.data_url,
+      })),
+    });
+  }
+
   const [
     playersRes,
     gamesRes,
@@ -686,22 +729,46 @@ async function handlePost(client, req, res) {
       if (!n?.id || !n?.title) {
         return res.status(400).json({ success: false, error: 'Invalid notice payload' });
       }
-      await client.execute({
-        sql: `INSERT OR REPLACE INTO notices
-              (id, category, title, content, author_id, author_name, is_pinned, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          String(n.id),
-          String(n.category || 'NOTICE'),
-          String(n.title),
-          String(n.content || ''),
-          String(n.authorId || ''),
-          String(n.authorName || ''),
-          n.isPinned ? 1 : 0,
-          String(n.createdAt || ''),
-          String(n.updatedAt || ''),
-        ],
+      const images = Array.isArray(body.images) ? body.images : [];
+      const referencedIds = new Set(extractNoticeImageIds(n.content || ''));
+      const batch = [
+        {
+          sql: `INSERT OR REPLACE INTO notices
+                (id, category, title, content, author_id, author_name, is_pinned, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            String(n.id),
+            String(n.category || 'NOTICE'),
+            String(n.title),
+            String(n.content || ''),
+            String(n.authorId || ''),
+            String(n.authorName || ''),
+            n.isPinned ? 1 : 0,
+            String(n.createdAt || ''),
+            String(n.updatedAt || ''),
+          ],
+        },
+      ];
+      images.forEach((img) => {
+        if (
+          img?.id &&
+          typeof img.dataUrl === 'string' &&
+          img.dataUrl.startsWith('data:image/') &&
+          (referencedIds.size === 0 || referencedIds.has(String(img.id)))
+        ) {
+          batch.push({
+            sql: `INSERT OR REPLACE INTO notice_images (id, notice_id, data_url, created_at)
+                  VALUES (?, ?, ?, ?)`,
+            args: [
+              String(img.id),
+              String(n.id),
+              img.dataUrl,
+              String(n.createdAt || ''),
+            ],
+          });
+        }
       });
+      await client.batch(batch, 'write');
       return res.status(200).json({ success: true });
     }
 
@@ -710,19 +777,59 @@ async function handlePost(client, req, res) {
       if (!n?.id || !n?.title) {
         return res.status(400).json({ success: false, error: 'Invalid notice payload' });
       }
-      await client.execute({
-        sql: `UPDATE notices
-              SET category = ?, title = ?, content = ?, is_pinned = ?, updated_at = ?
-              WHERE id = ?`,
-        args: [
-          String(n.category || 'NOTICE'),
-          String(n.title),
-          String(n.content || ''),
-          n.isPinned ? 1 : 0,
-          String(n.updatedAt || ''),
-          String(n.id),
-        ],
+      const images = Array.isArray(body.images) ? body.images : [];
+      const referencedIds = extractNoticeImageIds(n.content || '');
+      const existingImgsRes = await client.execute({
+        sql: 'SELECT id FROM notice_images WHERE notice_id = ?',
+        args: [String(n.id)],
       });
+      const keepSet = new Set(referencedIds);
+      const batch = [
+        {
+          sql: `UPDATE notices
+                SET category = ?, title = ?, content = ?, is_pinned = ?, updated_at = ?
+                WHERE id = ?`,
+          args: [
+            String(n.category || 'NOTICE'),
+            String(n.title),
+            String(n.content || ''),
+            n.isPinned ? 1 : 0,
+            String(n.updatedAt || ''),
+            String(n.id),
+          ],
+        },
+      ];
+
+      existingImgsRes.rows.forEach((r) => {
+        if (!keepSet.has(String(r.id))) {
+          batch.push({
+            sql: 'DELETE FROM notice_images WHERE id = ?',
+            args: [String(r.id)],
+          });
+        }
+      });
+
+      images.forEach((img) => {
+        if (
+          img?.id &&
+          typeof img.dataUrl === 'string' &&
+          img.dataUrl.startsWith('data:image/') &&
+          keepSet.has(String(img.id))
+        ) {
+          batch.push({
+            sql: `INSERT OR REPLACE INTO notice_images (id, notice_id, data_url, created_at)
+                  VALUES (?, ?, ?, ?)`,
+            args: [
+              String(img.id),
+              String(n.id),
+              img.dataUrl,
+              String(n.updatedAt || ''),
+            ],
+          });
+        }
+      });
+
+      await client.batch(batch, 'write');
       return res.status(200).json({ success: true });
     }
 
@@ -732,6 +839,7 @@ async function handlePost(client, req, res) {
         [
           { sql: 'DELETE FROM notices WHERE id = ?', args: [noticeId] },
           { sql: 'DELETE FROM notice_comments WHERE notice_id = ?', args: [noticeId] },
+          { sql: 'DELETE FROM notice_images WHERE notice_id = ?', args: [noticeId] },
         ],
         'write'
       );
@@ -887,7 +995,7 @@ export default async function handler(req, res) {
     await ensureSchema(client);
 
     if (req.method === 'GET') {
-      return await handleGet(client, res);
+      return await handleGet(client, req, res);
     }
     if (req.method === 'POST') {
       return await handlePost(client, req, res);

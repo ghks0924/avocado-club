@@ -35,6 +35,11 @@ function readInitialAuthSession() {
 }
 import { formatDate, cleanRemoteTimestamp } from '../utils/dateUtils';
 import { getLeaderboard, getRecentDailyMeetings } from '../utils/statsUtils';
+import { extractNoticeImageIds } from '../utils/imageUtils';
+import {
+  dehydrateNoticeHtml,
+  hasRichTextContent,
+} from '../utils/richTextUtils';
 import {
   getCurrentSeasonKey,
   getAvailableSeasonKeys,
@@ -103,6 +108,10 @@ export function useClubData() {
   const [noticeComments, setNoticeComments] = useState(() =>
     safeParseStorage(STORAGE_KEYS.NOTICE_COMMENTS, {})
   );
+  const [noticeImagesMap, setNoticeImagesMap] = useState(() =>
+    safeParseStorage(STORAGE_KEYS.NOTICE_IMAGES, {})
+  );
+  const loadedNoticeImagesRef = useRef(new Set());
 
   const [nextMeeting, setNextMeeting] = useState(() =>
     safeParseStorage(STORAGE_KEYS.NEXT_MEETING, null)
@@ -412,6 +421,18 @@ export function useClubData() {
       JSON.stringify(noticeComments)
     );
   }, [noticeComments]);
+
+  useEffect(() => {
+    if (syncMode !== 'local') return;
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.NOTICE_IMAGES,
+        JSON.stringify(noticeImagesMap)
+      );
+    } catch {
+      // localStorage 용량 초과 시 무시
+    }
+  }, [noticeImagesMap, syncMode]);
 
   useEffect(() => {
     localStorage.setItem(
@@ -1008,16 +1029,65 @@ export function useClubData() {
     });
   };
 
+  const loadNoticeImages = useCallback(
+    async (noticeId, htmlContent) => {
+      if (!noticeId || syncMode !== 'turso') return noticeImagesMap;
+      const neededIds = extractNoticeImageIds(htmlContent);
+      if (neededIds.length === 0) return noticeImagesMap;
+
+      const allCached = neededIds.every((id) => Boolean(noticeImagesMap[id]));
+      if (allCached) {
+        loadedNoticeImagesRef.current.add(noticeId);
+        return noticeImagesMap;
+      }
+      if (loadedNoticeImagesRef.current.has(noticeId)) {
+        return noticeImagesMap;
+      }
+
+      loadedNoticeImagesRef.current.add(noticeId);
+      try {
+        const res = await fetch(
+          `/api/club?noticeImagesFor=${encodeURIComponent(noticeId)}`
+        );
+        if (!res.ok) {
+          loadedNoticeImagesRef.current.delete(noticeId);
+          return noticeImagesMap;
+        }
+        const data = await res.json();
+        if (Array.isArray(data?.images) && data.images.length > 0) {
+          const fetchedMap = {};
+          data.images.forEach((img) => {
+            if (img?.id && img?.dataUrl) {
+              fetchedMap[img.id] = img.dataUrl;
+            }
+          });
+          setNoticeImagesMap((prev) => ({ ...prev, ...fetchedMap }));
+          return { ...noticeImagesMap, ...fetchedMap };
+        }
+      } catch {
+        loadedNoticeImagesRef.current.delete(noticeId);
+      }
+      return noticeImagesMap;
+    },
+    [syncMode, noticeImagesMap]
+  );
+
   // Board / Notice Handlers
-  const handleAddNotice = ({ category, title, content, isPinned }) => {
+  const handleAddNotice = ({ category, title, content, isPinned, images = [] }) => {
     if (authLevel === 'GUEST') {
       showToast('⚠️ 게시글 작성은 정회원 이상 로그인 후 가능합니다.');
       return false;
     }
-    if (!title?.trim() || !content?.trim()) {
+    if (!title?.trim() || !hasRichTextContent(content)) {
       showToast('⚠️ 제목과 내용을 모두 입력해 주세요.');
       return false;
     }
+
+    const dehydratedContent = dehydrateNoticeHtml(content).trim();
+    const referencedIds = new Set(extractNoticeImageIds(dehydratedContent));
+    const validImages = (Array.isArray(images) ? images : []).filter(
+      (img) => img?.id && img?.dataUrl && referencedIds.has(img.id)
+    );
 
     const author = players.find((p) => p.id === currentUserId);
     const nowIso = new Date().toISOString();
@@ -1025,13 +1095,24 @@ export function useClubData() {
       id: `n_${Date.now()}`,
       category: category || 'NOTICE',
       title: title.trim(),
-      content: content.trim(),
+      content: dehydratedContent,
       authorId: currentUserId || '',
       authorName: author?.name || '운영진',
       isPinned: Boolean(isPinned),
       createdAt: nowIso,
       updatedAt: nowIso,
     };
+
+    if (validImages.length > 0) {
+      setNoticeImagesMap((prev) => {
+        const next = { ...prev };
+        validImages.forEach((img) => {
+          next[img.id] = img.dataUrl;
+        });
+        return next;
+      });
+      loadedNoticeImagesRef.current.add(newNotice.id);
+    }
 
     setNotices((prev) =>
       [newNotice, ...prev].sort((a, b) => {
@@ -1042,7 +1123,7 @@ export function useClubData() {
       })
     );
 
-    sendRemoteUpdate('ADD_NOTICE', { notice: newNotice });
+    sendRemoteUpdate('ADD_NOTICE', { notice: newNotice, images: validImages });
     showToast('📢 게시글이 등록되었습니다.');
     return newNotice.id;
   };
@@ -1052,15 +1133,32 @@ export function useClubData() {
       showToast('⚠️ 수정 권한이 없습니다.');
       return false;
     }
-    if (!updatedNotice?.title?.trim() || !updatedNotice?.content?.trim()) {
+    if (!updatedNotice?.title?.trim() || !hasRichTextContent(updatedNotice?.content)) {
       showToast('⚠️ 제목과 내용을 모두 입력해 주세요.');
       return false;
     }
 
+    const dehydratedContent = dehydrateNoticeHtml(updatedNotice.content).trim();
+    const referencedIds = new Set(extractNoticeImageIds(dehydratedContent));
+    const validImages = (
+      Array.isArray(updatedNotice.images) ? updatedNotice.images : []
+    ).filter((img) => img?.id && img?.dataUrl && referencedIds.has(img.id));
+
+    if (validImages.length > 0) {
+      setNoticeImagesMap((prev) => {
+        const next = { ...prev };
+        validImages.forEach((img) => {
+          next[img.id] = img.dataUrl;
+        });
+        return next;
+      });
+    }
+
+    const { images: _discarded, ...noticeFields } = updatedNotice;
     const savedNotice = {
-      ...updatedNotice,
+      ...noticeFields,
       title: updatedNotice.title.trim(),
-      content: updatedNotice.content.trim(),
+      content: dehydratedContent,
       isPinned: Boolean(updatedNotice.isPinned),
       updatedAt: new Date().toISOString(),
     };
@@ -1076,7 +1174,10 @@ export function useClubData() {
         })
     );
 
-    sendRemoteUpdate('UPDATE_NOTICE', { notice: savedNotice });
+    sendRemoteUpdate('UPDATE_NOTICE', {
+      notice: savedNotice,
+      images: validImages,
+    });
     showToast('✏️ 게시글이 수정되었습니다.');
     return true;
   };
@@ -1093,6 +1194,17 @@ export function useClubData() {
       '게시글 삭제',
       `'${notice.title}' 글을 정말 삭제하시겠습니까?`,
       () => {
+        const removedImageIds = extractNoticeImageIds(notice.content || '');
+        if (removedImageIds.length > 0) {
+          setNoticeImagesMap((prev) => {
+            const next = { ...prev };
+            removedImageIds.forEach((id) => {
+              delete next[id];
+            });
+            return next;
+          });
+        }
+        loadedNoticeImagesRef.current.delete(notice.id);
         setNotices((prev) => prev.filter((item) => item.id !== notice.id));
         setNoticeComments((prev) => {
           const next = { ...prev };
@@ -1599,6 +1711,7 @@ export function useClubData() {
     comments,
     notices,
     noticeComments,
+    noticeImagesMap,
     nextMeeting,
     meetingPoll,
     authLevel,
@@ -1723,6 +1836,7 @@ export function useClubData() {
     handleAddNotice,
     handleUpdateNotice,
     handleDeleteNotice,
+    loadNoticeImages,
     handleAddNoticeComment,
     handleDeleteNoticeComment,
     handleSaveNextMeeting,

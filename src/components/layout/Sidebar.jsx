@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { AvocadoMascot, MeepleIcon } from '../icons/AvocadoIllustrations';
-import { ROLES } from '../../constants/roles';
+import { getMemberDisplayInfo } from '../common/MemberBadge';
 
 const BASE_NAV_ITEMS = [
   { id: 'dashboard', label: '대시보드', desc: '모임 현황 요약', icon: LayoutDashboard },
@@ -180,7 +180,7 @@ export function Sidebar({
             </div>
             <div className="text-xs font-semibold text-avocado-muted truncate">
               {currentUser
-                ? `${ROLES[currentUser.role]?.label || '회원'} · ${
+                ? `${getMemberDisplayInfo(currentUser).label} · ${
                     authLevel === 'ADMIN' ? '운영진 권한' : '정회원 권한'
                   }`
                 : '클릭하여 본인 인증'}

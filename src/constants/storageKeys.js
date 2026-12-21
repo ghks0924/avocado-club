@@ -4,6 +4,7 @@ export const STORAGE_KEYS = {
   SESSIONS: 'bg_sessions',
   COMMENTS: 'bg_comments',
   NOTICE_COMMENTS: 'bg_notice_comments',
+  NOTICE_IMAGES: 'bg_notice_images',
   NOTICES: 'bg_notices',
   NEXT_MEETING: 'bg_next_meeting',
   MEETING_POLL: 'bg_meeting_poll',
