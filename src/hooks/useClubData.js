@@ -796,6 +796,39 @@ export function useClubData() {
     sendRemoteUpdate('ADD_GAME', { game: newGame });
   };
 
+  const handleQuickAddGame = (name) => {
+    if (authLevel === 'GUEST') {
+      showToast('⚠️ 신규 게임 추가는 정회원 이상 가능합니다.');
+      return null;
+    }
+    const trimmed = (name || '').trim();
+    if (!trimmed) return null;
+
+    const existing = games.find(
+      (g) => g.name.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    if (existing) {
+      showToast(`ℹ️ '${existing.name}' 게임이 이미 목록에 있어 선택했습니다.`);
+      return existing;
+    }
+
+    const newGame = {
+      id: `g_${Date.now()}`,
+      name: trimmed,
+      genre: '전략',
+      desc: '등록된 설명이 없습니다.',
+      playersRange: '미지정',
+      bestPlayers: '미지정',
+      owner: '동아리',
+      note: '',
+    };
+
+    setGames((prev) => [...prev, newGame]);
+    sendRemoteUpdate('ADD_GAME', { game: newGame });
+    showToast(`🎲 '${newGame.name}' 게임이 목록에 추가되었습니다.`);
+    return newGame;
+  };
+
   const handleOpenEditGameModal = (game) => {
     setEditGameModal({
       isOpen: true,
@@ -1823,6 +1856,7 @@ export function useClubData() {
     handleApplyPromotionTiers,
     handleDeletePlayer,
     handleAddGame,
+    handleQuickAddGame,
     handleOpenEditGameModal,
     handleSaveEditGame,
     handleDeleteGame,

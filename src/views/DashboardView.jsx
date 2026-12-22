@@ -32,6 +32,7 @@ export function DashboardView({
   currentSeasonKey,
   currentSeasonTierMap,
   players,
+  games,
   comments,
   notices,
   nextMeeting,
@@ -46,6 +47,7 @@ export function DashboardView({
   onDeleteComment,
   onSaveNextMeeting,
   onQuickAddAttendee,
+  onQuickAddGame,
   onStartSessionFromMeeting,
   onCreatePoll,
   onToggleVote,
@@ -146,9 +148,11 @@ export function DashboardView({
           <NextMeetingCard
             nextMeeting={nextMeeting}
             players={players}
+            games={games}
             authLevel={authLevel}
             onSaveNextMeeting={onSaveNextMeeting}
             onQuickAddAttendee={onQuickAddAttendee}
+            onQuickAddGame={onQuickAddGame}
             onStartSessionFromMeeting={onStartSessionFromMeeting}
           />
 

@@ -10,6 +10,9 @@ import {
   Check,
   PenSquare,
   Trophy,
+  Search,
+  X,
+  PlusCircle,
 } from 'lucide-react';
 import { sortPlayersByRole } from '../../constants/roles';
 import { getMemberDisplayInfo } from '../common/MemberBadge';
@@ -19,17 +22,37 @@ import {
 } from '../../constants/board';
 import { getMeetingDDayInfo } from '../../utils/dateUtils';
 
+function parseGamesNote(gamesNote) {
+  if (!gamesNote) return [];
+  const seen = new Set();
+  return String(gamesNote)
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => {
+      if (!s) return false;
+      const key = s.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
 export function NextMeetingCard({
   nextMeeting,
   players,
+  games = [],
   authLevel,
   onSaveNextMeeting,
   onQuickAddAttendee,
+  onQuickAddGame,
   onStartSessionFromMeeting,
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [quickName, setQuickName] = useState('');
   const [quickRole, setQuickRole] = useState('GUEST');
+  const [gameSearch, setGameSearch] = useState('');
+  const [quickGameName, setQuickGameName] = useState('');
+  const [selectedGames, setSelectedGames] = useState([]);
   const [form, setForm] = useState({
     date: '',
     time: '저녁',
@@ -42,6 +65,7 @@ export function NextMeetingCard({
   });
 
   const openEditor = () => {
+    const parsedGames = parseGamesNote(nextMeeting?.gamesNote);
     setForm({
       date: nextMeeting?.date || new Date().toISOString().split('T')[0],
       time: MEETING_TIME_OPTIONS.includes(nextMeeting?.time)
@@ -50,7 +74,7 @@ export function NextMeetingCard({
       location: MEETING_LOCATION_OPTIONS.includes(nextMeeting?.location)
         ? nextMeeting.location
         : '강서타워 5층',
-      gamesNote: nextMeeting?.gamesNote || '',
+      gamesNote: parsedGames.join(', '),
       memo: nextMeeting?.memo || '',
       attendeeIds: Array.isArray(nextMeeting?.attendeeIds)
         ? nextMeeting.attendeeIds
@@ -58,9 +82,49 @@ export function NextMeetingCard({
       isPromotion: Boolean(nextMeeting?.isPromotion),
       promotionWeek: Number(nextMeeting?.promotionWeek || 1),
     });
+    setSelectedGames(parsedGames);
+    setGameSearch('');
+    setQuickGameName('');
     setQuickName('');
     setQuickRole('GUEST');
     setIsEditing(true);
+  };
+
+  const toggleGame = (gameName) => {
+    setSelectedGames((prev) => {
+      const targetKey = gameName.trim().toLowerCase();
+      const exists = prev.some((n) => n.trim().toLowerCase() === targetKey);
+      return exists
+        ? prev.filter((n) => n.trim().toLowerCase() !== targetKey)
+        : [...prev, gameName.trim()];
+    });
+  };
+
+  const handleQuickGameAdd = (rawTitle) => {
+    const title = (rawTitle ?? quickGameName).trim();
+    if (!title) return;
+    if (onQuickAddGame) {
+      const added = onQuickAddGame(title);
+      if (added?.name) {
+        setSelectedGames((prev) => {
+          const targetKey = added.name.trim().toLowerCase();
+          return prev.some((n) => n.trim().toLowerCase() === targetKey)
+            ? prev
+            : [...prev, added.name];
+        });
+        setQuickGameName('');
+        setGameSearch('');
+      }
+    } else {
+      setSelectedGames((prev) => {
+        const targetKey = title.toLowerCase();
+        return prev.some((n) => n.trim().toLowerCase() === targetKey)
+          ? prev
+          : [...prev, title];
+      });
+      setQuickGameName('');
+      setGameSearch('');
+    }
   };
 
   const toggleAttendee = (playerId) => {
@@ -91,13 +155,31 @@ export function NextMeetingCard({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const ok = onSaveNextMeeting(form);
+    const ok = onSaveNextMeeting({
+      ...form,
+      gamesNote: selectedGames.join(', '),
+    });
     if (ok) {
       setIsEditing(false);
     }
   };
 
   const sortedPlayers = useMemo(() => sortPlayersByRole(players), [players]);
+
+  const trimmedGameSearch = gameSearch.trim().toLowerCase();
+  const filteredGames = useMemo(() => {
+    if (!trimmedGameSearch) return games;
+    return games.filter((g) =>
+      [g.name, g.genre, g.playersRange, g.owner].some((f) =>
+        String(f || '').toLowerCase().includes(trimmedGameSearch)
+      )
+    );
+  }, [games, trimmedGameSearch]);
+
+  const savedGames = useMemo(
+    () => parseGamesNote(nextMeeting?.gamesNote),
+    [nextMeeting?.gamesNote]
+  );
 
   const savedAttendees = useMemo(
     () =>
@@ -238,34 +320,174 @@ export function NextMeetingCard({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-avocado-olive mb-1">
-                  예정 게임
+            <div>
+              <label className="block text-xs font-bold text-avocado-olive mb-1">
+                안내 메모
+              </label>
+              <input
+                type="text"
+                placeholder="예: 외부 장소 상세 주소나 안내사항"
+                value={form.memo}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, memo: e.target.value }))
+                }
+                className="w-full bg-avocado-cream border-2 border-avocado-sage rounded-xl px-3 py-2 text-sm font-semibold text-avocado-ink focus:outline-none focus:border-avocado-olive"
+              />
+            </div>
+
+            {/* Game Multi-Select + Search + Quick Add New Game */}
+            <div className="bg-avocado-cream/80 border-2 border-avocado-sage rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-extrabold text-avocado-olive flex items-center gap-1.5">
+                  <Gamepad2 className="w-3.5 h-3.5" />
+                  <span>예정 게임 선택 (다중 선택)</span>
                 </label>
-                <input
-                  type="text"
-                  placeholder="예: 스컬킹, 카멜업"
-                  value={form.gamesNote}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, gamesNote: e.target.value }))
-                  }
-                  className="w-full bg-avocado-cream border-2 border-avocado-sage rounded-xl px-3 py-2 text-sm font-semibold text-avocado-ink focus:outline-none focus:border-avocado-olive"
-                />
+                <span className="text-xs font-extrabold text-avocado-olive-dark bg-avocado-sage-soft px-2.5 py-0.5 rounded-full border border-avocado-sage tabular-nums">
+                  {selectedGames.length}개 선택됨
+                </span>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-avocado-olive mb-1">
-                  안내 메모
-                </label>
+
+              {selectedGames.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedGames.map((name) => (
+                    <span
+                      key={name}
+                      className="inline-flex items-center gap-1 bg-avocado-olive text-avocado-ivory px-2.5 py-1 rounded-full text-xs font-bold"
+                    >
+                      <span>{name}</span>
+                      <button
+                        type="button"
+                        onClick={() => toggleGame(name)}
+                        aria-label={`${name} 선택 해제`}
+                        className="hover:bg-white/20 rounded-full p-0.5 transition-colors"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-avocado-olive absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="예: 외부 장소 상세 주소나 안내사항"
-                  value={form.memo}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, memo: e.target.value }))
-                  }
-                  className="w-full bg-avocado-cream border-2 border-avocado-sage rounded-xl px-3 py-2 text-sm font-semibold text-avocado-ink focus:outline-none focus:border-avocado-olive"
+                  placeholder="게임명, 장르, 인원 검색..."
+                  value={gameSearch}
+                  onChange={(e) => setGameSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                    }
+                  }}
+                  aria-label="예정 게임 검색"
+                  className="w-full bg-avocado-ivory border border-avocado-sage rounded-xl pl-8 pr-8 py-1.5 text-xs font-bold text-avocado-ink placeholder:text-avocado-muted/80 focus:outline-none focus:border-avocado-olive"
                 />
+                {gameSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setGameSearch('')}
+                    aria-label="게임 검색어 지우기"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-avocado-muted hover:text-avocado-ink hover:bg-avocado-paper"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+                {filteredGames.map((g) => {
+                  const isSelected = selectedGames.some(
+                    (n) => n.trim().toLowerCase() === g.name.trim().toLowerCase()
+                  );
+                  const metaParts = [];
+                  if (g.genre) metaParts.push(g.genre);
+                  if (g.playersRange && g.playersRange !== '미지정') {
+                    metaParts.push(`${g.playersRange}인`);
+                  }
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => toggleGame(g.name)}
+                      className={`flex items-center justify-between p-2 rounded-xl border-2 text-left transition-all ${
+                        isSelected
+                          ? 'bg-avocado-sage-soft border-avocado-olive text-avocado-olive-dark'
+                          : 'bg-avocado-ivory border-avocado-sage/75 text-avocado-ink hover:border-avocado-olive/60'
+                      }`}
+                    >
+                      <span className="min-w-0 pr-1">
+                        <span className="block text-xs font-bold truncate">
+                          {g.name}
+                        </span>
+                        {metaParts.length > 0 && (
+                          <span className="block text-[10px] text-avocado-muted font-semibold truncate">
+                            {metaParts.join(' · ')}
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                          isSelected
+                            ? 'bg-avocado-olive border-avocado-olive text-white'
+                            : 'border-avocado-sage bg-white'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-2.5 h-2.5" />}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                {filteredGames.length === 0 && (
+                  <div className="col-span-full py-4 text-center space-y-2">
+                    <p className="text-xs font-bold text-avocado-muted">
+                      {trimmedGameSearch
+                        ? `'${gameSearch.trim()}' 검색 결과가 없습니다.`
+                        : '등록된 게임이 없습니다.'}
+                    </p>
+                    {trimmedGameSearch && (
+                      <button
+                        type="button"
+                        onClick={() => handleQuickGameAdd(gameSearch)}
+                        className="inline-flex items-center gap-1 bg-avocado-olive hover:bg-avocado-olive-dark text-avocado-ivory text-xs font-bold px-3 py-1.5 rounded-xl transition-colors"
+                      >
+                        <PlusCircle className="w-3.5 h-3.5" />
+                        <span>&apos;{gameSearch.trim()}&apos; 신규 게임으로 추가</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Quick Add New Game (title only) */}
+              <div className="pt-2 border-t border-avocado-sage/70">
+                <div className="text-[11px] font-bold text-avocado-muted mb-1.5 flex items-center gap-1">
+                  <PlusCircle className="w-3.5 h-3.5 text-avocado-olive" />
+                  <span>목록에 없는 신규 게임 바로 추가 (타이틀만 입력)</span>
+                </div>
+                <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                  <input
+                    type="text"
+                    placeholder="신규 게임 타이틀 입력 (예: 아줄)"
+                    value={quickGameName}
+                    onChange={(e) => setQuickGameName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleQuickGameAdd();
+                      }
+                    }}
+                    className="flex-1 min-w-[160px] bg-avocado-ivory border border-avocado-sage rounded-xl px-3 py-1.5 text-xs font-bold text-avocado-ink focus:outline-none focus:border-avocado-olive"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleQuickGameAdd()}
+                    className="bg-avocado-olive hover:bg-avocado-olive-dark text-avocado-ivory text-xs font-bold px-3.5 py-1.5 rounded-xl shrink-0 transition-colors"
+                  >
+                    + 신규 게임 추가
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -449,9 +671,22 @@ export function NextMeetingCard({
                   <Gamepad2 className="w-3.5 h-3.5 text-avocado-olive" />
                   <span>예정 게임</span>
                 </div>
-                <div className="text-sm font-extrabold text-avocado-olive mt-1">
-                  {nextMeeting.gamesNote || '현장 결정'}
-                </div>
+                {savedGames.length > 0 ? (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {savedGames.map((gameName) => (
+                      <span
+                        key={gameName}
+                        className="text-xs font-extrabold text-avocado-olive-dark bg-avocado-sage-soft px-2 py-0.5 border border-avocado-sage rounded-full"
+                      >
+                        {gameName}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm font-extrabold text-avocado-olive mt-1">
+                    현장 결정
+                  </div>
+                )}
               </div>
             </div>
 
