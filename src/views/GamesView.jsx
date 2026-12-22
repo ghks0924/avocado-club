@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Gamepad2,
   Plus,
@@ -7,6 +7,8 @@ import {
   Lightbulb,
   Lock,
   HelpCircle,
+  Search,
+  X,
 } from 'lucide-react';
 import { GENRE_OPTIONS } from '../constants/defaultGames';
 
@@ -35,6 +37,27 @@ export function GamesView({
   onOpenGenreGuide,
   onAuthToggle,
 }) {
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const filteredGames = useMemo(() => {
+    if (!trimmedQuery) return games;
+    return games.filter((g) => {
+      const fields = [
+        g.name,
+        g.genre,
+        g.owner,
+        g.desc,
+        g.note,
+        g.playersRange,
+        g.bestPlayers,
+      ];
+      return fields.some((field) =>
+        String(field || '').toLowerCase().includes(trimmedQuery)
+      );
+    });
+  }, [games, trimmedQuery]);
+
   return (
     <div className="space-y-6">
       {/* Header & Sub-tab Control */}
@@ -45,7 +68,9 @@ export function GamesView({
               보드게임 라이브러리
             </span>
             <span className="text-xs font-extrabold text-avocado-olive bg-avocado-sage-soft px-2.5 py-1 rounded-full border border-avocado-sage tabular-nums">
-              총 {games.length}종
+              {trimmedQuery
+                ? `${filteredGames.length} / ${games.length}종`
+                : `총 ${games.length}종`}
             </span>
           </div>
           <p className="text-xs text-avocado-muted font-medium mt-1.5">
@@ -84,6 +109,35 @@ export function GamesView({
       {/* Sub-tab 1: Games Table View */}
       {gameSubTab === 'list' && (
         <section className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl overflow-hidden shadow-poster">
+          <div className="p-4 bg-avocado-cream/70 border-b-2 border-avocado-sage/60 flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[220px] max-w-md">
+              <Search className="w-4 h-4 text-avocado-olive absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="게임명, 장르, 소유자, 설명 검색..."
+                aria-label="보드게임 검색"
+                className="w-full bg-avocado-ivory border-2 border-avocado-sage rounded-xl pl-10 pr-9 py-2 text-sm font-semibold text-avocado-ink placeholder:text-avocado-muted/80 focus:outline-none focus:border-avocado-olive"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="검색어 지우기"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-avocado-muted hover:text-avocado-ink hover:bg-avocado-paper transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            {trimmedQuery && (
+              <span className="text-xs font-bold text-avocado-muted tabular-nums">
+                검색 결과 {filteredGames.length}종
+              </span>
+            )}
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -100,7 +154,7 @@ export function GamesView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-avocado-sage/50 text-sm">
-                {games.map((g) => (
+                {filteredGames.map((g) => (
                   <tr
                     key={g.id}
                     className="hover:bg-avocado-paper/45 transition-colors align-top"
@@ -156,13 +210,28 @@ export function GamesView({
                   </tr>
                 ))}
 
-                {games.length === 0 && (
+                {filteredGames.length === 0 && (
                   <tr>
                     <td
                       colSpan={authLevel !== 'GUEST' ? 7 : 6}
                       className="py-12 text-center text-sm font-bold text-avocado-muted"
                     >
-                      등록된 보드게임이 없습니다. 새 게임을 추가해 보세요!
+                      {trimmedQuery ? (
+                        <div className="space-y-2">
+                          <p>
+                            &apos;{searchQuery.trim()}&apos;에 대한 검색 결과가 없습니다.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            className="text-xs font-extrabold text-avocado-olive bg-avocado-sage-soft hover:bg-avocado-sage/60 px-3.5 py-1.5 rounded-lg border border-avocado-sage transition-colors"
+                          >
+                            검색어 초기화
+                          </button>
+                        </div>
+                      ) : (
+                        '등록된 보드게임이 없습니다. 새 게임을 추가해 보세요!'
+                      )}
                     </td>
                   </tr>
                 )}

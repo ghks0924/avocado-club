@@ -117,6 +117,7 @@ export default function App() {
               comments={club.comments}
               notices={club.notices}
               nextMeeting={club.nextMeeting}
+              games={club.games}
               meetingPoll={club.meetingPoll}
               activeCommentDate={club.activeCommentDate}
               setActiveCommentDate={club.setActiveCommentDate}
@@ -128,6 +129,7 @@ export default function App() {
               onDeleteComment={club.handleDeleteComment}
               onSaveNextMeeting={club.handleSaveNextMeeting}
               onQuickAddAttendee={club.handleQuickAddAttendee}
+              onQuickAddGame={club.handleQuickAddGame}
               onStartSessionFromMeeting={club.handleStartSessionFromMeeting}
               onCreatePoll={club.handleCreateMeetingPoll}
               onToggleVote={club.handleTogglePollVote}
