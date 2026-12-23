@@ -44,6 +44,8 @@ export function BoardView({
   onDeleteNoticeComment,
   onAuthToggle,
   onNotify,
+  focusRequest,
+  onClearFocusRequest,
 }) {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [selectedNoticeId, setSelectedNoticeId] = useState(
@@ -65,13 +67,28 @@ export function BoardView({
   );
 
   useEffect(() => {
+    if (!focusRequest?.targetId) return;
+    const targetExists = notices.some((n) => n.id === focusRequest.targetId);
+    if (!targetExists) {
+      onNotify?.('⚠️ 삭제되었거나 찾을 수 없는 게시글입니다.');
+      onClearFocusRequest?.();
+      return;
+    }
+    setCategoryFilter('ALL');
+    setSelectedNoticeId(focusRequest.targetId);
+    setMode('view');
+    onClearFocusRequest?.();
+  }, [focusRequest, notices, onClearFocusRequest, onNotify]);
+
+  useEffect(() => {
     if (
       mode === 'view' &&
       (!selectedNoticeId || !filteredNotices.some((n) => n.id === selectedNoticeId))
     ) {
+      if (focusRequest?.targetId) return;
       setSelectedNoticeId(filteredNotices[0]?.id || null);
     }
-  }, [filteredNotices, selectedNoticeId, mode]);
+  }, [filteredNotices, selectedNoticeId, mode, focusRequest]);
 
   const selectedNotice =
     filteredNotices.find((n) => n.id === selectedNoticeId) ||

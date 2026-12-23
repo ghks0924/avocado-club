@@ -251,6 +251,17 @@ async function ensureSchema(client) {
           created_by TEXT DEFAULT '',
           created_at TEXT DEFAULT ''
         )`,
+        `CREATE TABLE IF NOT EXISTS notifications (
+          id TEXT PRIMARY KEY,
+          type TEXT NOT NULL,
+          title TEXT NOT NULL,
+          message TEXT DEFAULT '',
+          target_tab TEXT NOT NULL,
+          target_id TEXT DEFAULT '',
+          actor_id TEXT DEFAULT '',
+          actor_name TEXT DEFAULT '',
+          created_at TEXT NOT NULL
+        )`,
       ],
       'write'
     );
@@ -329,15 +340,98 @@ function extractNoticeImageIds(html = '') {
   return ids;
 }
 
+function mapNotificationRow(r) {
+  return {
+    id: r.id,
+    type: r.type,
+    title: r.title,
+    message: r.message || '',
+    targetTab: r.target_tab,
+    targetId: r.target_id || '',
+    actorId: r.actor_id || '',
+    actorName: r.actor_name || '',
+    createdAt: r.created_at || '',
+  };
+}
+
+function buildNotificationStmt({
+  id,
+  type,
+  title,
+  message = '',
+  targetTab,
+  targetId = '',
+  actorId = '',
+  actorName = '',
+  createdAt,
+}) {
+  const notifId =
+    id || `notif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const ts = createdAt || new Date().toISOString();
+  const notif = {
+    id: String(notifId),
+    type: String(type),
+    title: String(title),
+    message: String(message || '').slice(0, 140),
+    targetTab: String(targetTab),
+    targetId: String(targetId || ''),
+    actorId: String(actorId || ''),
+    actorName: String(actorName || ''),
+    createdAt: String(ts),
+  };
+  return {
+    notif,
+    stmt: {
+      sql: `INSERT OR REPLACE INTO notifications
+            (id, type, title, message, target_tab, target_id, actor_id, actor_name, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        notif.id,
+        notif.type,
+        notif.title,
+        notif.message,
+        notif.targetTab,
+        notif.targetId,
+        notif.actorId,
+        notif.actorName,
+        notif.createdAt,
+      ],
+    },
+  };
+}
+
+function stripHtmlForPreview(html = '') {
+  return String(html || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function handleGet(client, req, res) {
   let noticeImagesFor = req?.query?.noticeImagesFor || '';
-  if (!noticeImagesFor && req?.url) {
+  let notificationsOnly = req?.query?.notificationsOnly || '';
+  if ((!noticeImagesFor || !notificationsOnly) && req?.url) {
     try {
       const parsed = new URL(req.url, 'http://localhost');
-      noticeImagesFor = parsed.searchParams.get('noticeImagesFor') || '';
+      if (!noticeImagesFor) {
+        noticeImagesFor = parsed.searchParams.get('noticeImagesFor') || '';
+      }
+      if (!notificationsOnly) {
+        notificationsOnly = parsed.searchParams.get('notificationsOnly') || '';
+      }
     } catch {
       noticeImagesFor = '';
     }
+  }
+
+  if (notificationsOnly) {
+    const notifRes = await client.execute(
+      'SELECT id, type, title, message, target_tab, target_id, actor_id, actor_name, created_at FROM notifications ORDER BY created_at DESC, rowid DESC LIMIT 30'
+    );
+    return res.status(200).json({
+      success: true,
+      notifications: notifRes.rows.map(mapNotificationRow),
+    });
   }
 
   if (noticeImagesFor) {
@@ -364,6 +458,7 @@ async function handleGet(client, req, res) {
     noticeCommentsRes,
     nextMeetingRes,
     pollRes,
+    notificationsRes,
   ] = await client.batch(
     [
       'SELECT id, name, role, join_date, tier FROM players ORDER BY created_at ASC, rowid ASC',
@@ -374,6 +469,7 @@ async function handleGet(client, req, res) {
       'SELECT id, notice_id, player_id, text, timestamp FROM notice_comments ORDER BY rowid ASC',
       "SELECT date, time, location, games_note, memo, attendees_json, is_promotion, promotion_week, updated_by, updated_at FROM next_meeting WHERE id = 'upcoming'",
       'SELECT id, title, options_json, votes_json, status, created_by, created_at FROM meeting_polls ORDER BY rowid DESC LIMIT 1',
+      'SELECT id, type, title, message, target_tab, target_id, actor_id, actor_name, created_at FROM notifications ORDER BY created_at DESC, rowid DESC LIMIT 30',
     ],
     'read'
   );
@@ -493,6 +589,8 @@ async function handleGet(client, req, res) {
     };
   }
 
+  const notifications = notificationsRes.rows.map(mapNotificationRow);
+
   return res.status(200).json({
     mode: 'turso',
     players,
@@ -503,6 +601,7 @@ async function handleGet(client, req, res) {
     noticeComments,
     nextMeeting,
     meetingPoll,
+    notifications,
   });
 }
 
@@ -617,22 +716,37 @@ async function handlePost(client, req, res) {
       if (!g?.id || !g?.name) {
         return res.status(400).json({ success: false, error: 'Invalid game payload' });
       }
-      await client.execute({
-        sql: `INSERT OR REPLACE INTO games
-              (id, name, genre, desc, players_range, best_players, owner, note, sort_order)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(sort_order) + 1 FROM games), 0))`,
-        args: [
-          String(g.id),
-          String(g.name),
-          String(g.genre || '전략'),
-          String(g.desc || ''),
-          String(g.playersRange || '미지정'),
-          String(g.bestPlayers || '미지정'),
-          String(g.owner || '동아리'),
-          String(g.note || ''),
-        ],
+      const { notif, stmt: notifStmt } = buildNotificationStmt({
+        type: 'GAME',
+        title: `새 게임 등록: ${g.name}`,
+        message: g.genre && g.genre !== '미지정' ? `장르: ${g.genre}` : '보드게임 라이브러리에 추가되었습니다.',
+        targetTab: 'games',
+        targetId: g.id,
+        actorId: body.actorId || '',
+        actorName: body.actorName || '',
       });
-      return res.status(200).json({ success: true });
+      await client.batch(
+        [
+          {
+            sql: `INSERT OR REPLACE INTO games
+                  (id, name, genre, desc, players_range, best_players, owner, note, sort_order)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(sort_order) + 1 FROM games), 0))`,
+            args: [
+              String(g.id),
+              String(g.name),
+              String(g.genre || '전략'),
+              String(g.desc || ''),
+              String(g.playersRange || '미지정'),
+              String(g.bestPlayers || '미지정'),
+              String(g.owner || '동아리'),
+              String(g.note || ''),
+            ],
+          },
+          notifStmt,
+        ],
+        'write'
+      );
+      return res.status(200).json({ success: true, notification: notif });
     }
 
     case 'UPDATE_GAME': {
@@ -702,18 +816,34 @@ async function handlePost(client, req, res) {
       if (!c?.id) {
         return res.status(400).json({ success: false, error: 'Invalid comment payload' });
       }
-      await client.execute({
-        sql: `INSERT OR REPLACE INTO comments (id, date, player_id, text, timestamp)
-              VALUES (?, ?, ?, ?, ?)`,
-        args: [
-          String(c.id),
-          formatDate(body.date) || '',
-          String(c.playerId || ''),
-          String(c.text || ''),
-          cleanRemoteTimestamp(c.timestamp),
-        ],
+      const cleanDate = formatDate(body.date) || '';
+      const { notif, stmt: notifStmt } = buildNotificationStmt({
+        type: 'MEETING_COMMENT',
+        title: `모임 이력 댓글 (${cleanDate})`,
+        message: `${body.actorName || '회원'}: ${c.text || ''}`,
+        targetTab: 'hof',
+        targetId: cleanDate,
+        actorId: c.playerId || '',
+        actorName: body.actorName || '',
       });
-      return res.status(200).json({ success: true });
+      await client.batch(
+        [
+          {
+            sql: `INSERT OR REPLACE INTO comments (id, date, player_id, text, timestamp)
+                  VALUES (?, ?, ?, ?, ?)`,
+            args: [
+              String(c.id),
+              cleanDate,
+              String(c.playerId || ''),
+              String(c.text || ''),
+              cleanRemoteTimestamp(c.timestamp),
+            ],
+          },
+          notifStmt,
+        ],
+        'write'
+      );
+      return res.status(200).json({ success: true, notification: notif });
     }
 
     case 'DELETE_COMMENT': {
@@ -731,6 +861,15 @@ async function handlePost(client, req, res) {
       }
       const images = Array.isArray(body.images) ? body.images : [];
       const referencedIds = new Set(extractNoticeImageIds(n.content || ''));
+      const { notif, stmt: notifStmt } = buildNotificationStmt({
+        type: 'NOTICE',
+        title: `새 게시글: ${n.title}`,
+        message: stripHtmlForPreview(n.content) || '게시판에서 내용을 확인해 보세요.',
+        targetTab: 'board',
+        targetId: n.id,
+        actorId: n.authorId || '',
+        actorName: n.authorName || '',
+      });
       const batch = [
         {
           sql: `INSERT OR REPLACE INTO notices
@@ -748,6 +887,7 @@ async function handlePost(client, req, res) {
             String(n.updatedAt || ''),
           ],
         },
+        notifStmt,
       ];
       images.forEach((img) => {
         if (
@@ -769,7 +909,7 @@ async function handlePost(client, req, res) {
         }
       });
       await client.batch(batch, 'write');
-      return res.status(200).json({ success: true });
+      return res.status(200).json({ success: true, notification: notif });
     }
 
     case 'UPDATE_NOTICE': {
@@ -851,18 +991,38 @@ async function handlePost(client, req, res) {
       if (!c?.id || !body.noticeId) {
         return res.status(400).json({ success: false, error: 'Invalid notice comment payload' });
       }
-      await client.execute({
-        sql: `INSERT OR REPLACE INTO notice_comments (id, notice_id, player_id, text, timestamp)
-              VALUES (?, ?, ?, ?, ?)`,
-        args: [
-          String(c.id),
-          String(body.noticeId),
-          String(c.playerId || ''),
-          String(c.text || ''),
-          cleanRemoteTimestamp(c.timestamp),
-        ],
+      const noticeTitleRes = await client.execute({
+        sql: 'SELECT title FROM notices WHERE id = ?',
+        args: [String(body.noticeId)],
       });
-      return res.status(200).json({ success: true });
+      const noticeTitle = noticeTitleRes.rows[0]?.title || body.noticeTitle || '게시글';
+      const { notif, stmt: notifStmt } = buildNotificationStmt({
+        type: 'NOTICE_COMMENT',
+        title: `게시글 댓글: ${noticeTitle}`,
+        message: `${body.actorName || '회원'}: ${c.text || ''}`,
+        targetTab: 'board',
+        targetId: body.noticeId,
+        actorId: c.playerId || '',
+        actorName: body.actorName || '',
+      });
+      await client.batch(
+        [
+          {
+            sql: `INSERT OR REPLACE INTO notice_comments (id, notice_id, player_id, text, timestamp)
+                  VALUES (?, ?, ?, ?, ?)`,
+            args: [
+              String(c.id),
+              String(body.noticeId),
+              String(c.playerId || ''),
+              String(c.text || ''),
+              cleanRemoteTimestamp(c.timestamp),
+            ],
+          },
+          notifStmt,
+        ],
+        'write'
+      );
+      return res.status(200).json({ success: true, notification: notif });
     }
 
     case 'DELETE_NOTICE_COMMENT': {
@@ -878,24 +1038,52 @@ async function handlePost(client, req, res) {
       const attendeesJson = JSON.stringify(
         Array.isArray(nm.attendeeIds) ? nm.attendeeIds : []
       );
-      await client.execute({
-        sql: `INSERT OR REPLACE INTO next_meeting
-              (id, date, time, location, games_note, memo, attendees_json, is_promotion, promotion_week, updated_by, updated_at)
-              VALUES ('upcoming', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          String(nm.date || ''),
-          String(nm.time || ''),
-          String(nm.location || ''),
-          String(nm.gamesNote || ''),
-          String(nm.memo || ''),
-          attendeesJson,
-          nm.isPromotion ? 1 : 0,
-          Number(nm.promotionWeek || 0),
-          String(nm.updatedBy || ''),
-          String(nm.updatedAt || ''),
-        ],
-      });
-      return res.status(200).json({ success: true });
+      const prevRes = await client.execute(
+        "SELECT date FROM next_meeting WHERE id = 'upcoming'"
+      );
+      const prevDate = formatDate(prevRes.rows[0]?.date || '');
+      const nextDate = formatDate(nm.date || '');
+      const shouldNotify = Boolean(nextDate && nextDate !== prevDate);
+
+      const batch = [
+        {
+          sql: `INSERT OR REPLACE INTO next_meeting
+                (id, date, time, location, games_note, memo, attendees_json, is_promotion, promotion_week, updated_by, updated_at)
+                VALUES ('upcoming', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            nextDate,
+            String(nm.time || ''),
+            String(nm.location || ''),
+            String(nm.gamesNote || ''),
+            String(nm.memo || ''),
+            attendeesJson,
+            nm.isPromotion ? 1 : 0,
+            Number(nm.promotionWeek || 0),
+            String(nm.updatedBy || ''),
+            String(nm.updatedAt || ''),
+          ],
+        },
+      ];
+
+      let notif = null;
+      if (shouldNotify) {
+        const built = buildNotificationStmt({
+          type: 'MEETING',
+          title: prevDate
+            ? `모임 일정 날짜 변경: ${nextDate}`
+            : `새 모임 일정 등록: ${nextDate}`,
+          message: [nm.time, nm.location, nm.gamesNote].filter(Boolean).join(' · '),
+          targetTab: 'dashboard',
+          targetId: 'next-meeting-card',
+          actorId: body.actorId || '',
+          actorName: body.actorName || nm.updatedBy || '',
+        });
+        notif = built.notif;
+        batch.push(built.stmt);
+      }
+
+      await client.batch(batch, 'write');
+      return res.status(200).json({ success: true, notification: notif });
     }
 
     case 'SAVE_MEETING_POLL': {
@@ -903,21 +1091,36 @@ async function handlePost(client, req, res) {
       if (!poll?.id || !poll?.title) {
         return res.status(400).json({ success: false, error: 'Invalid poll payload' });
       }
-      await client.execute({
-        sql: `INSERT OR REPLACE INTO meeting_polls
-              (id, title, options_json, votes_json, status, created_by, created_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          String(poll.id),
-          String(poll.title),
-          JSON.stringify(Array.isArray(poll.options) ? poll.options : []),
-          JSON.stringify(poll.votes && typeof poll.votes === 'object' ? poll.votes : {}),
-          String(poll.status || 'OPEN'),
-          String(poll.createdBy || ''),
-          String(poll.createdAt || ''),
-        ],
+      const { notif, stmt: notifStmt } = buildNotificationStmt({
+        type: 'POLL',
+        title: `새 일정 투표: ${poll.title}`,
+        message: `후보 ${(Array.isArray(poll.options) ? poll.options.length : 0)}개 · 가능한 날짜에 투표해 주세요.`,
+        targetTab: 'dashboard',
+        targetId: 'meeting-poll-card',
+        actorId: body.actorId || '',
+        actorName: body.actorName || poll.createdBy || '',
       });
-      return res.status(200).json({ success: true });
+      await client.batch(
+        [
+          {
+            sql: `INSERT OR REPLACE INTO meeting_polls
+                  (id, title, options_json, votes_json, status, created_by, created_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            args: [
+              String(poll.id),
+              String(poll.title),
+              JSON.stringify(Array.isArray(poll.options) ? poll.options : []),
+              JSON.stringify(poll.votes && typeof poll.votes === 'object' ? poll.votes : {}),
+              String(poll.status || 'OPEN'),
+              String(poll.createdBy || ''),
+              String(poll.createdAt || ''),
+            ],
+          },
+          notifStmt,
+        ],
+        'write'
+      );
+      return res.status(200).json({ success: true, notification: notif });
     }
 
     case 'TOGGLE_POLL_VOTE': {

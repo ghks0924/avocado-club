@@ -104,6 +104,14 @@ export default function App() {
           currentUser={club.currentUser}
           authLevel={club.authLevel}
           onAuthToggle={club.handleAuthToggle}
+          notifications={club.notifications}
+          readNotificationIds={club.readNotificationIds}
+          unreadNotificationCount={club.unreadNotificationCount}
+          currentUserId={club.currentUserId}
+          syncMode={club.syncMode}
+          onRefreshNotifications={club.refreshNotifications}
+          onNotificationClick={club.handleNotificationClick}
+          onMarkAllNotificationsRead={club.markAllNotificationsRead}
         />
 
         <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 lg:px-8 py-6">
@@ -138,6 +146,8 @@ export default function App() {
               onNavigateTab={club.setActiveTab}
               onNavigateToMeetings={club.navigateToMeetingTab}
               onSelectGames={handleSelectGames}
+              focusRequest={club.focusRequest?.tab === 'dashboard' ? club.focusRequest : null}
+              onClearFocusRequest={club.clearFocusRequest}
             />
           )}
 
@@ -157,6 +167,8 @@ export default function App() {
               onDeleteNoticeComment={club.handleDeleteNoticeComment}
               onAuthToggle={club.handleAuthToggle}
               onNotify={club.showToast}
+              focusRequest={club.focusRequest?.tab === 'board' ? club.focusRequest : null}
+              onClearFocusRequest={club.clearFocusRequest}
             />
           )}
 
@@ -225,6 +237,9 @@ export default function App() {
                 onDeleteComment: club.handleDeleteComment,
                 onDeleteDailySessions: club.handleDeleteDailySessions,
                 onStartSessionFromMeeting: club.handleStartSessionFromMeeting,
+                focusRequest: club.focusRequest?.tab === 'hof' ? club.focusRequest : null,
+                onClearFocusRequest: club.clearFocusRequest,
+                onNotify: club.showToast,
               }}
             />
           )}
@@ -272,6 +287,9 @@ export default function App() {
               onDeleteGame={club.handleDeleteGame}
               onOpenGenreGuide={() => club.setIsGenreInfoModalOpen(true)}
               onAuthToggle={club.handleAuthToggle}
+              focusRequest={club.focusRequest?.tab === 'games' ? club.focusRequest : null}
+              onClearFocusRequest={club.clearFocusRequest}
+              onNotify={club.showToast}
             />
           )}
         </main>

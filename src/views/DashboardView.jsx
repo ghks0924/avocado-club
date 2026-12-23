@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Gamepad2,
   CalendarDays,
@@ -56,7 +56,28 @@ export function DashboardView({
   onNavigateTab,
   onNavigateToMeetings,
   onSelectGames,
+  focusRequest,
+  onClearFocusRequest,
 }) {
+  useEffect(() => {
+    if (!focusRequest?.targetId) return undefined;
+    const el = document.getElementById(focusRequest.targetId);
+    if (!el) {
+      onClearFocusRequest?.();
+      return undefined;
+    }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('ring-4', 'ring-avocado-mustard', 'ring-offset-2');
+    const timer = setTimeout(() => {
+      el.classList.remove('ring-4', 'ring-avocado-mustard', 'ring-offset-2');
+      onClearFocusRequest?.();
+    }, 2200);
+    return () => {
+      clearTimeout(timer);
+      el.classList.remove('ring-4', 'ring-avocado-mustard', 'ring-offset-2');
+    };
+  }, [focusRequest, onClearFocusRequest]);
+
   const latestMeeting = getLatestMeetingUpToToday(recentDailyMeetings);
   const topNotices = notices.slice(0, 3);
 

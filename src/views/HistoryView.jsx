@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CalendarDays,
   MessageSquare,
@@ -27,8 +27,41 @@ export function HistoryView({
   onDeleteComment,
   onDeleteDailySessions,
   onStartSessionFromMeeting,
+  focusRequest,
+  onClearFocusRequest,
+  onNotify,
 }) {
   const [expandedDate, setExpandedDate] = useState(null);
+  const [highlightedDate, setHighlightedDate] = useState(null);
+
+  useEffect(() => {
+    if (!focusRequest?.targetId) return undefined;
+    const targetDate = formatDate(focusRequest.targetId);
+    const exists = recentDailyMeetings.some(
+      (m) => formatDate(m.date) === targetDate
+    );
+    if (!exists) {
+      onNotify?.('⚠️ 삭제되었거나 찾을 수 없는 모임 기록입니다.');
+      onClearFocusRequest?.();
+      return undefined;
+    }
+    setExpandedDate(targetDate);
+    setActiveCommentDate(targetDate);
+    setHighlightedDate(targetDate);
+    const scrollTimer = setTimeout(() => {
+      document
+        .getElementById(`history-row-${targetDate}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+    const clearTimer = setTimeout(() => {
+      setHighlightedDate(null);
+      onClearFocusRequest?.();
+    }, 2400);
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearTimer);
+    };
+  }, [focusRequest, recentDailyMeetings, setActiveCommentDate, onClearFocusRequest, onNotify]);
 
   const toggleExpand = (date) => {
     setExpandedDate((prev) => (prev === date ? null : date));
@@ -140,8 +173,11 @@ export function HistoryView({
                 return (
                   <React.Fragment key={meeting.date}>
                     <tr
+                      id={`history-row-${formatDate(meeting.date)}`}
                       className={`transition-colors ${
-                        isExpanded
+                        highlightedDate === formatDate(meeting.date)
+                          ? 'bg-avocado-mustard-soft/80 ring-2 ring-inset ring-avocado-mustard'
+                          : isExpanded
                           ? 'bg-avocado-sage-soft/45'
                           : 'hover:bg-avocado-paper/45'
                       }`}

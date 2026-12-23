@@ -121,6 +121,18 @@ export function useClubData() {
     safeParseStorage(STORAGE_KEYS.MEETING_POLL, null)
   );
 
+  const [notifications, setNotifications] = useState(() => {
+    const saved = safeParseStorage(STORAGE_KEYS.NOTIFICATIONS, []);
+    return Array.isArray(saved) ? saved.slice(0, 30) : [];
+  });
+
+  const [readNotificationIds, setReadNotificationIds] = useState(() => {
+    const saved = safeParseStorage(STORAGE_KEYS.READ_NOTIFICATION_IDS, []);
+    return Array.isArray(saved) ? saved.slice(-100) : [];
+  });
+
+  const [focusRequest, setFocusRequest] = useState(null);
+
   const initialSession = useMemo(() => readInitialAuthSession(), []);
   const [authLevel, setAuthLevel] = useState(initialSession.authLevel);
   const [currentUserId, setCurrentUserId] = useState(initialSession.userId);
@@ -233,6 +245,31 @@ export function useClubData() {
     }, 3000);
   }, []);
 
+  const appendNotification = useCallback((notif) => {
+    if (!notif?.id) return;
+    setNotifications((prev) => {
+      if (prev.some((item) => item.id === notif.id)) return prev;
+      return [notif, ...prev].slice(0, 30);
+    });
+  }, []);
+
+  const pushLocalNotification = useCallback(
+    ({ type, title, message = '', targetTab, targetId = '', actorId = '', actorName = '' }) => {
+      appendNotification({
+        id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        type,
+        title,
+        message: String(message || '').slice(0, 140),
+        targetTab,
+        targetId,
+        actorId,
+        actorName,
+        createdAt: new Date().toISOString(),
+      });
+    },
+    [appendNotification]
+  );
+
   const sendRemoteUpdate = useCallback(
     async (action, payload) => {
       if (syncMode === 'turso') {
@@ -244,14 +281,23 @@ export function useClubData() {
           });
           if (!res.ok) {
             showToast('⚠️ Turso DB 저장 중 오류가 발생했습니다.');
+            return null;
+          }
+          const contentType = res.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            const data = await res.json();
+            if (data?.notification) {
+              appendNotification(data.notification);
+            }
+            return data;
           }
         } catch {
           showToast('⚠️ Turso DB 연결이 지연되고 있습니다.');
         }
-        return;
+        return null;
       }
 
-      if (!API_URL) return;
+      if (!API_URL) return null;
       fetch(API_URL, {
         method: 'POST',
         mode: 'no-cors',
@@ -262,9 +308,24 @@ export function useClubData() {
       }).catch(() => {
         showToast('⚠️ 서버 동기화 처리 지연');
       });
+      return null;
     },
-    [syncMode, showToast]
+    [syncMode, showToast, appendNotification]
   );
+
+  const refreshNotifications = useCallback(async () => {
+    if (syncMode !== 'turso') return;
+    try {
+      const res = await fetch('/api/club?notificationsOnly=1');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data?.notifications)) {
+        setNotifications(data.notifications.slice(0, 30));
+      }
+    } catch {
+      // ignore transient network failure during polling
+    }
+  }, [syncMode]);
 
   // Initial remote sync (Turso API 우선, 미설정 시 구글 Apps Script fallback)
   useEffect(() => {
@@ -332,6 +393,9 @@ export function useClubData() {
       }
       if (data.meetingPoll !== undefined) {
         setMeetingPoll(data.meetingPoll);
+      }
+      if (Array.isArray(data.notifications)) {
+        setNotifications(data.notifications.slice(0, 30));
       }
     };
 
@@ -447,6 +511,39 @@ export function useClubData() {
       JSON.stringify(meetingPoll)
     );
   }, [meetingPoll]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      STORAGE_KEYS.NOTIFICATIONS,
+      JSON.stringify(notifications.slice(0, 30))
+    );
+  }, [notifications]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      STORAGE_KEYS.READ_NOTIFICATION_IDS,
+      JSON.stringify(readNotificationIds.slice(-100))
+    );
+  }, [readNotificationIds]);
+
+  useEffect(() => {
+    if (syncMode !== 'turso') return;
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshNotifications();
+      }
+    };
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshNotifications();
+      }
+    }, 120000);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [syncMode, refreshNotifications]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.AUTH_LEVEL, authLevel);
@@ -793,7 +890,23 @@ export function useClubData() {
     setGameSubTab('list');
     showToast(`🧩 등록 완료: ${newGame.name}`);
 
-    sendRemoteUpdate('ADD_GAME', { game: newGame });
+    const author = players.find((p) => p.id === currentUserId);
+    if (syncMode !== 'turso') {
+      pushLocalNotification({
+        type: 'GAME',
+        title: `새 게임 등록: ${newGame.name}`,
+        message: newGame.genre ? `장르: ${newGame.genre}` : '보드게임 라이브러리에 추가되었습니다.',
+        targetTab: 'games',
+        targetId: newGame.id,
+        actorId: currentUserId || '',
+        actorName: author?.name || '회원',
+      });
+    }
+    sendRemoteUpdate('ADD_GAME', {
+      game: newGame,
+      actorId: currentUserId || '',
+      actorName: author?.name || '회원',
+    });
   };
 
   const handleQuickAddGame = (name) => {
@@ -823,8 +936,24 @@ export function useClubData() {
       note: '',
     };
 
+    const author = players.find((p) => p.id === currentUserId);
     setGames((prev) => [...prev, newGame]);
-    sendRemoteUpdate('ADD_GAME', { game: newGame });
+    if (syncMode !== 'turso') {
+      pushLocalNotification({
+        type: 'GAME',
+        title: `새 게임 등록: ${newGame.name}`,
+        message: '보드게임 라이브러리에 추가되었습니다.',
+        targetTab: 'games',
+        targetId: newGame.id,
+        actorId: currentUserId || '',
+        actorName: author?.name || '회원',
+      });
+    }
+    sendRemoteUpdate('ADD_GAME', {
+      game: newGame,
+      actorId: currentUserId || '',
+      actorName: author?.name || '회원',
+    });
     showToast(`🎲 '${newGame.name}' 게임이 목록에 추가되었습니다.`);
     return newGame;
   };
@@ -1040,7 +1169,23 @@ export function useClubData() {
 
     setCommentTextInput('');
     showToast('💬 한 줄 댓글이 등록되었습니다.');
-    sendRemoteUpdate('ADD_COMMENT', { date: cleanDate, comment: newComment });
+    const author = players.find((p) => p.id === currentUserId);
+    if (syncMode !== 'turso') {
+      pushLocalNotification({
+        type: 'MEETING_COMMENT',
+        title: `모임 이력 댓글 (${cleanDate})`,
+        message: `${author?.name || '회원'}: ${newComment.text}`,
+        targetTab: 'hof',
+        targetId: cleanDate,
+        actorId: currentUserId || '',
+        actorName: author?.name || '회원',
+      });
+    }
+    sendRemoteUpdate('ADD_COMMENT', {
+      date: cleanDate,
+      comment: newComment,
+      actorName: author?.name || '회원',
+    });
   };
 
   const handleDeleteComment = (date, commentId) => {
@@ -1156,6 +1301,21 @@ export function useClubData() {
       })
     );
 
+    if (syncMode !== 'turso') {
+      const preview = dehydratedContent
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      pushLocalNotification({
+        type: 'NOTICE',
+        title: `새 게시글: ${newNotice.title}`,
+        message: preview || '게시판에서 내용을 확인해 보세요.',
+        targetTab: 'board',
+        targetId: newNotice.id,
+        actorId: newNotice.authorId || '',
+        actorName: newNotice.authorName || '',
+      });
+    }
     sendRemoteUpdate('ADD_NOTICE', { notice: newNotice, images: validImages });
     showToast('📢 게시글이 등록되었습니다.');
     return newNotice.id;
@@ -1275,7 +1435,25 @@ export function useClubData() {
       [noticeId]: [...(prev[noticeId] || []), newComment],
     }));
 
-    sendRemoteUpdate('ADD_NOTICE_COMMENT', { noticeId, comment: newComment });
+    const author = players.find((p) => p.id === currentUserId);
+    const targetNotice = notices.find((n) => n.id === noticeId);
+    if (syncMode !== 'turso') {
+      pushLocalNotification({
+        type: 'NOTICE_COMMENT',
+        title: `게시글 댓글: ${targetNotice?.title || '게시글'}`,
+        message: `${author?.name || '회원'}: ${newComment.text}`,
+        targetTab: 'board',
+        targetId: noticeId,
+        actorId: currentUserId || '',
+        actorName: author?.name || '회원',
+      });
+    }
+    sendRemoteUpdate('ADD_NOTICE_COMMENT', {
+      noticeId,
+      comment: newComment,
+      noticeTitle: targetNotice?.title || '게시글',
+      actorName: author?.name || '회원',
+    });
     showToast('💬 게시판 댓글이 등록되었습니다.');
     return true;
   };
@@ -1317,8 +1495,29 @@ export function useClubData() {
       updatedBy: author?.name || '회원',
       updatedAt: new Date().toISOString(),
     };
+    const prevDate = formatDate(nextMeeting?.date || '');
+    const nextDate = formatDate(updated.date || '');
     setNextMeeting(updated);
-    sendRemoteUpdate('UPDATE_NEXT_MEETING', { nextMeeting: updated });
+    if (syncMode !== 'turso' && nextDate && nextDate !== prevDate) {
+      pushLocalNotification({
+        type: 'MEETING',
+        title: prevDate
+          ? `모임 일정 날짜 변경: ${nextDate}`
+          : `새 모임 일정 등록: ${nextDate}`,
+        message: [updated.time, updated.location, updated.gamesNote]
+          .filter(Boolean)
+          .join(' · '),
+        targetTab: 'dashboard',
+        targetId: 'next-meeting-card',
+        actorId: currentUserId || '',
+        actorName: author?.name || '회원',
+      });
+    }
+    sendRemoteUpdate('UPDATE_NEXT_MEETING', {
+      nextMeeting: updated,
+      actorId: currentUserId || '',
+      actorName: author?.name || '회원',
+    });
     showToast('🗓️ 다음 모임 일정이 저장되었습니다.');
     return true;
   };
@@ -1461,7 +1660,22 @@ export function useClubData() {
     };
 
     setMeetingPoll(newPoll);
-    sendRemoteUpdate('SAVE_MEETING_POLL', { poll: newPoll });
+    if (syncMode !== 'turso') {
+      pushLocalNotification({
+        type: 'POLL',
+        title: `새 일정 투표: ${newPoll.title}`,
+        message: `후보 ${newPoll.options.length}개 · 가능한 날짜에 투표해 주세요.`,
+        targetTab: 'dashboard',
+        targetId: 'meeting-poll-card',
+        actorId: currentUserId || '',
+        actorName: author?.name || '회원',
+      });
+    }
+    sendRemoteUpdate('SAVE_MEETING_POLL', {
+      poll: newPoll,
+      actorId: currentUserId || '',
+      actorName: author?.name || '회원',
+    });
     showToast('🗳️ 모임 일정 투표가 생성되었습니다.');
     return true;
   };
@@ -1543,8 +1757,29 @@ export function useClubData() {
           updatedAt: new Date().toISOString(),
         };
 
+        const prevDate = formatDate(nextMeeting?.date || '');
+        const nextDate = formatDate(updatedMeeting.date || '');
         setNextMeeting(updatedMeeting);
-        sendRemoteUpdate('UPDATE_NEXT_MEETING', { nextMeeting: updatedMeeting });
+        if (syncMode !== 'turso' && nextDate && nextDate !== prevDate) {
+          pushLocalNotification({
+            type: 'MEETING',
+            title: prevDate
+              ? `모임 일정 날짜 변경: ${nextDate}`
+              : `새 모임 일정 등록: ${nextDate}`,
+            message: [updatedMeeting.time, updatedMeeting.location, updatedMeeting.gamesNote]
+              .filter(Boolean)
+              .join(' · '),
+            targetTab: 'dashboard',
+            targetId: 'next-meeting-card',
+            actorId: currentUserId || '',
+            actorName: author?.name || '회원',
+          });
+        }
+        sendRemoteUpdate('UPDATE_NEXT_MEETING', {
+          nextMeeting: updatedMeeting,
+          actorId: currentUserId || '',
+          actorName: author?.name || '회원',
+        });
 
         setMeetingPoll((prev) =>
           prev ? { ...prev, status: 'CLOSED' } : prev
@@ -1730,6 +1965,66 @@ export function useClubData() {
     }
   }, [activeTab, canManagePlayers]);
 
+  const unreadNotificationCount = useMemo(
+    () =>
+      notifications.filter((n) => {
+        if (readNotificationIds.includes(n.id)) return false;
+        if (currentUserId && n.actorId && n.actorId === currentUserId) {
+          return false;
+        }
+        return true;
+      }).length,
+    [notifications, readNotificationIds, currentUserId]
+  );
+
+  const markNotificationRead = useCallback((notifId) => {
+    if (!notifId) return;
+    setReadNotificationIds((prev) =>
+      prev.includes(notifId) ? prev : [...prev, notifId].slice(-100)
+    );
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setReadNotificationIds((prev) => {
+      const merged = new Set([...prev, ...notifications.map((n) => n.id)]);
+      return Array.from(merged).slice(-100);
+    });
+  }, [notifications]);
+
+  const handleNotificationClick = useCallback(
+    (notif) => {
+      if (!notif) return;
+      markNotificationRead(notif.id);
+      const nextNonce = Date.now();
+      setActiveCommentDate(null);
+
+      if (notif.targetTab === 'board') {
+        setActiveTab('board');
+        setFocusRequest({ tab: 'board', targetId: notif.targetId, nonce: nextNonce });
+      } else if (notif.targetTab === 'games') {
+        setGameSubTab('list');
+        setActiveTab('games');
+        setFocusRequest({ tab: 'games', targetId: notif.targetId, nonce: nextNonce });
+      } else if (notif.targetTab === 'hof') {
+        setMeetingTabMode('history');
+        setActiveTab('hof');
+        setFocusRequest({ tab: 'hof', targetId: notif.targetId, nonce: nextNonce });
+      } else {
+        setActiveTab('dashboard');
+        setFocusRequest({
+          tab: 'dashboard',
+          targetId: notif.targetId || 'next-meeting-card',
+          nonce: nextNonce,
+        });
+      }
+    },
+    [markNotificationRead]
+  );
+
+  const clearFocusRequest = useCallback(() => {
+    setFocusRequest(null);
+  }, []);
+
   const navigateToMeetingTab = useCallback((mode = 'monthly') => {
     setMeetingTabMode(mode);
     setActiveTab('hof');
@@ -1747,6 +2042,15 @@ export function useClubData() {
     noticeImagesMap,
     nextMeeting,
     meetingPoll,
+    notifications,
+    readNotificationIds,
+    unreadNotificationCount,
+    focusRequest,
+    clearFocusRequest,
+    refreshNotifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    handleNotificationClick,
     authLevel,
     currentUserId,
     currentUser,

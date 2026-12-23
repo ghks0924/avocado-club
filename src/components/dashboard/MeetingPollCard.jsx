@@ -78,7 +78,10 @@ export function MeetingPollCard({
   const isClosed = meetingPoll?.status === 'CLOSED';
 
   return (
-    <section className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl shadow-poster overflow-hidden">
+    <section
+      id="meeting-poll-card"
+      className="bg-avocado-ivory border-2 border-avocado-sage rounded-2xl shadow-poster overflow-hidden"
+    >
       <div className="px-6 py-3.5 bg-avocado-paper/75 border-b-2 border-avocado-sage/70 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 rounded-full bg-avocado-olive text-avocado-ivory font-display text-sm tracking-wide inline-flex items-center gap-1.5">

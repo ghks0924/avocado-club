@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Gamepad2,
   Plus,
@@ -36,8 +36,37 @@ export function GamesView({
   onDeleteGame,
   onOpenGenreGuide,
   onAuthToggle,
+  focusRequest,
+  onClearFocusRequest,
+  onNotify,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [highlightedGameId, setHighlightedGameId] = useState(null);
+
+  useEffect(() => {
+    if (!focusRequest?.targetId) return undefined;
+    const exists = games.some((g) => g.id === focusRequest.targetId);
+    if (!exists) {
+      onNotify?.('⚠️ 삭제되었거나 찾을 수 없는 게임입니다.');
+      onClearFocusRequest?.();
+      return undefined;
+    }
+    setSearchQuery('');
+    setHighlightedGameId(focusRequest.targetId);
+    const scrollTimer = setTimeout(() => {
+      document
+        .getElementById(`game-row-${focusRequest.targetId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+    const clearTimer = setTimeout(() => {
+      setHighlightedGameId(null);
+      onClearFocusRequest?.();
+    }, 2400);
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearTimer);
+    };
+  }, [focusRequest, games, onClearFocusRequest, onNotify]);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const filteredGames = useMemo(() => {
@@ -157,7 +186,12 @@ export function GamesView({
                 {filteredGames.map((g) => (
                   <tr
                     key={g.id}
-                    className="hover:bg-avocado-paper/45 transition-colors align-top"
+                    id={`game-row-${g.id}`}
+                    className={`transition-colors align-top ${
+                      highlightedGameId === g.id
+                        ? 'bg-avocado-mustard-soft/80 ring-2 ring-inset ring-avocado-mustard'
+                        : 'hover:bg-avocado-paper/45'
+                    }`}
                   >
                     <td className="py-3.5 px-4 font-extrabold text-avocado-ink whitespace-nowrap">
                       {g.name}
