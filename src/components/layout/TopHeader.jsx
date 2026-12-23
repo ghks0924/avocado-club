@@ -1,6 +1,7 @@
 import React from 'react';
 import { Menu, UserCheck, UserCircle } from 'lucide-react';
 import { getMemberDisplayInfo } from '../common/MemberBadge';
+import { NotificationBell } from './NotificationBell';
 
 const TAB_TITLES = {
   dashboard: {
@@ -43,6 +44,14 @@ export function TopHeader({
   currentUser,
   authLevel,
   onAuthToggle,
+  notifications,
+  readNotificationIds,
+  unreadNotificationCount,
+  currentUserId,
+  syncMode,
+  onRefreshNotifications,
+  onNotificationClick,
+  onMarkAllNotificationsRead,
 }) {
   const meta = TAB_TITLES[activeTab] || TAB_TITLES.dashboard;
 
@@ -72,7 +81,17 @@ export function TopHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
+        <NotificationBell
+          notifications={notifications}
+          readNotificationIds={readNotificationIds}
+          unreadCount={unreadNotificationCount}
+          currentUserId={currentUserId}
+          syncMode={syncMode}
+          onRefreshNotifications={onRefreshNotifications}
+          onNotificationClick={onNotificationClick}
+          onMarkAllRead={onMarkAllNotificationsRead}
+        />
         <button
           type="button"
           onClick={() => onAuthToggle(true)}
